@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -11,14 +10,14 @@ class SmartAlertApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'Smart Alert Hunter',
-    theme: ThemeData(
-      colorSchemeSeed: Colors.teal,
-      useMaterial3: true,
-    ),
-    home: const ScannerPage(),
-  );
+        debugShowCheckedModeBanner: false,
+        title: 'Smart Alert Hunter',
+        theme: ThemeData(
+          colorSchemeSeed: Colors.teal,
+          useMaterial3: true,
+        ),
+        home: const ScannerPage(),
+      );
 }
 
 class Coin {
@@ -52,14 +51,12 @@ class ObZone {
   });
 }
 
-// ICT Bullish Order Block داخلي
 class _IctOb {
   final double top;
   final double bottom;
   bool breaker;
 
-  _IctOb(this.top, this.bottom)
-      : breaker = false;
+  _IctOb(this.top, this.bottom) : breaker = false;
 }
 
 class CoinAnalysisResult {
@@ -84,25 +81,81 @@ class ScannerPage extends StatefulWidget {
 class _ScannerPageState extends State<ScannerPage> {
   bool loading = false;
   bool analyzing = false;
+  bool hasAnalysisRun = false;
 
-  String status =
-      'اضغط على تحديث لجلب أزواج Binance Spot';
+  String status = 'اضغط على تحديث لجلب أزواج Binance Spot';
 
   List<Coin> coins = [];
 
   final Map<String, ObZone?> obZones1D = {};
   final Map<String, ObZone?> obZones4H = {};
-
   final Set<String> analyzedSymbols = {};
 
-  // إعدادات ICT الأصلية للـ OB
   static const int swingLookback = 10;
   static const int candleLimit = 1000;
 
+  bool isValidZone(ObZone? zone) =>
+      zone != null && !zone.breaker;
+
+  // أقرب منطقة صالحة بين 1D و4H
+  double? nearestValidDistance(String symbol) {
+    final distances = <double>[];
+
+    final daily = obZones1D[symbol];
+    final fourHour = obZones4H[symbol];
+
+    if (isValidZone(daily)) {
+      distances.add(daily!.distance);
+    }
+
+    if (isValidZone(fourHour)) {
+      distances.add(fourHour!.distance);
+    }
+
+    if (distances.isEmpty) return null;
+
+    return distances.reduce(
+      (a, b) => a < b ? a : b,
+    );
+  }
+
+  // عرض العملات الصالحة فقط بعد التحليل
+  // وترتيبها من الأقرب إلى الأبعد
+  List<Coin> get displayedCoins {
+    if (!hasAnalysisRun) {
+      return List<Coin>.from(coins);
+    }
+
+    final result = coins.where((coin) {
+      if (!analyzedSymbols.contains(coin.symbol)) {
+        return false;
+      }
+
+      return isValidZone(obZones1D[coin.symbol]) ||
+          isValidZone(obZones4H[coin.symbol]);
+    }).toList();
+
+    result.sort((a, b) {
+      final distanceA =
+          nearestValidDistance(a.symbol) ?? double.infinity;
+
+      final distanceB =
+          nearestValidDistance(b.symbol) ?? double.infinity;
+
+      return distanceA.compareTo(distanceB);
+    });
+
+    return result;
+  }
+
+  // =====================================================
   // فحص السوق - الشروط الأصلية دون تغيير
+  // =====================================================
+
   Future<void> scan() async {
     setState(() {
       loading = true;
+      hasAnalysisRun = false;
       obZones1D.clear();
       obZones4H.clear();
       analyzedSymbols.clear();
@@ -129,17 +182,20 @@ class _ScannerPageState extends State<ScannerPage> {
 
       for (final item in data) {
         final row = item as Map<String, dynamic>;
+
         final symbol = row['symbol']?.toString() ?? '';
 
         if (!symbol.endsWith('USDT')) continue;
 
         final price = double.tryParse(
-          row['lastPrice']?.toString() ?? '',
-        ) ?? 0;
+              row['lastPrice']?.toString() ?? '',
+            ) ??
+            0;
 
         final volume = double.tryParse(
-          row['quoteVolume']?.toString() ?? '',
-        ) ?? 0;
+              row['quoteVolume']?.toString() ?? '',
+            ) ??
+            0;
 
         if (price > 0 &&
             price <= 1 &&
@@ -163,7 +219,10 @@ class _ScannerPageState extends State<ScannerPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() => status = 'تعذر الفحص: $e');
+
+      setState(() {
+        status = 'تعذر الفحص: $e';
+      });
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -172,11 +231,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
   // =====================================================
-  // ICT CONCEPTS - LUXALGO
-  // Bullish Order Block Algorithm
-  // Swing Lookback = 10
-  // Use Candle Body = true
-  // Show Last Bullish OB = 1
+  // ICT Bullish Order Block - المنطق الأصلي
   // =====================================================
 
   ObZone? findBullishOb(
@@ -193,16 +248,9 @@ class _ScannerPageState extends State<ScannerPage> {
     int? swingTopIndex;
     bool swingTopCrossed = false;
 
-    // ترتيب المناطق: الأحدث أولاً
     final bullishObs = <_IctOb>[];
 
     for (int i = 0; i < candles.length; i++) {
-
-      // -----------------------------------------------
-      // 1. Swing High / Swing Low
-      // مطابق لمنطق swings(length) في ICT
-      // -----------------------------------------------
-
       if (i >= swingLookback) {
         final pivotIndex = i - swingLookback;
         final windowStart = i - swingLookback + 1;
@@ -223,7 +271,6 @@ class _ScannerPageState extends State<ScannerPage> {
           newOs = 1;
         }
 
-        // تكوين Swing High جديد
         if (newOs == 0 && os != 0) {
           swingTop = candles[pivotIndex].high;
           swingTopIndex = pivotIndex;
@@ -235,25 +282,11 @@ class _ScannerPageState extends State<ScannerPage> {
 
       final candle = candles[i];
 
-      // -----------------------------------------------
-      // 2. Bullish BOS
-      // إغلاق السعر فوق Swing High
-      // -----------------------------------------------
-
       if (swingTop != null &&
           swingTopIndex != null &&
           !swingTopCrossed &&
           candle.close > swingTop) {
-
         swingTopCrossed = true;
-
-        // ---------------------------------------------
-        // 3. تحديد شمعة Order Block
-        // Use Candle Body = true
-        //
-        // البحث عن أدنى جسم شمعة من آخر شمعة
-        // حتى شمعة Swing High، دون تضمينها
-        // ---------------------------------------------
 
         final previousIndex = i - 1;
 
@@ -270,7 +303,6 @@ class _ScannerPageState extends State<ScannerPage> {
         for (int j = previousIndex;
             j > swingTopIndex;
             j--) {
-
           final bodyLow = math.min(
             candles[j].open,
             candles[j].close,
@@ -287,7 +319,6 @@ class _ScannerPageState extends State<ScannerPage> {
           }
         }
 
-        // إضافة أحدث OB في بداية القائمة
         bullishObs.insert(
           0,
           _IctOb(
@@ -297,20 +328,12 @@ class _ScannerPageState extends State<ScannerPage> {
         );
       }
 
-      // -----------------------------------------------
-      // 4. إبطال OB وتحويلها إلى Breaker
-      // مطابق لمنطق LuxAlgo
-      // -----------------------------------------------
-
       for (int j = bullishObs.length - 1;
           j >= 0;
           j--) {
-
         final element = bullishObs[j];
 
         if (!element.breaker) {
-
-          // اختراق جسم الشمعة للحد السفلي
           final bodyLow = math.min(
             candle.close,
             candle.open,
@@ -319,10 +342,7 @@ class _ScannerPageState extends State<ScannerPage> {
           if (bodyLow < element.bottom) {
             element.breaker = true;
           }
-
         } else {
-
-          // إزالة Breaker عند الإغلاق فوق حدها العلوي
           if (candle.close > element.top) {
             bullishObs.removeAt(j);
           }
@@ -330,19 +350,12 @@ class _ScannerPageState extends State<ScannerPage> {
       }
     }
 
-    // -----------------------------------------------
-    // 5. Show Last Bullish OB = 1
-    // اعتماد أحدث منطقة فقط
-    // -----------------------------------------------
-
     if (bullishObs.isEmpty) {
       return null;
     }
 
     final latest = bullishObs.first;
 
-    // المحافظة على شرط التطبيق:
-    // المنطقة يجب أن تكون أسفل السعر الحالي
     if (currentPrice <= latest.top) {
       return null;
     }
@@ -400,14 +413,13 @@ class _ScannerPageState extends State<ScannerPage> {
         candles,
         coin.price,
       );
-
     } catch (_) {
       return null;
     }
   }
 
   // =====================================================
-  // تحليل 1D و 4H
+  // تحليل 1D و4H
   // =====================================================
 
   Future<void> analyzeOrderBlocks() async {
@@ -415,17 +427,20 @@ class _ScannerPageState extends State<ScannerPage> {
 
     setState(() {
       analyzing = true;
+      hasAnalysisRun = true;
+
       obZones1D.clear();
       obZones4H.clear();
       analyzedSymbols.clear();
-      status = 'جارٍ تحليل ICT Order Blocks على 1D و4H...';
+
+      status =
+          'جارٍ تحليل ICT Order Blocks على 1D و4H...';
     });
 
     try {
       const batchSize = 3;
 
       for (int i = 0; i < coins.length; i += batchSize) {
-
         final end = (i + batchSize < coins.length)
             ? i + batchSize
             : coins.length;
@@ -435,7 +450,6 @@ class _ScannerPageState extends State<ScannerPage> {
         final results =
             await Future.wait<CoinAnalysisResult>(
           batch.map((coin) async {
-
             final zones = await Future.wait<ObZone?>([
               analyzeCoin(coin, '1d'),
               analyzeCoin(coin, '4h'),
@@ -463,65 +477,53 @@ class _ScannerPageState extends State<ScannerPage> {
           }
 
           final valid1D = obZones1D.values
-              .where(
-                (zone) => zone != null && !zone.breaker,
-              )
+              .where(isValidZone)
               .length;
 
           final valid4H = obZones4H.values
-              .where(
-                (zone) => zone != null && !zone.breaker,
-              )
+              .where(isValidZone)
               .length;
+
+          final validCoins = displayedCoins.length;
 
           status =
               'تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً'
               ' | ICT OB 1D: $valid1D'
-              ' | ICT OB 4H: $valid4H';
+              ' | ICT OB 4H: $valid4H'
+              ' | العملات الصالحة: $validCoins';
         });
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => status = 'تعذر التحليل: $e');
+
+      setState(() {
+        status = 'تعذر التحليل: $e';
+      });
     } finally {
       if (mounted) {
-        setState(() => analyzing = false);
+        setState(() {
+          analyzing = false;
+
+          status += displayedCoins.isEmpty
+              ? ' | لا توجد عملات لديها OB صالح'
+              : ' | الترتيب من الأقرب إلى الأبعد';
+        });
       }
     }
   }
 
   // =====================================================
-  // عرض معلومات المنطقة
+  // عرض معلومات المنطقة الصالحة فقط
   // =====================================================
 
   Widget buildZoneInfo(
     String timeframe,
     ObZone? zone,
     Color color,
-    bool wasAnalyzed,
   ) {
-    if (zone == null) {
-      if (!wasAnalyzed) {
-        return const SizedBox.shrink();
-      }
-
-      return Padding(
-        padding: const EdgeInsets.only(top: 5),
-        child: Text(
-          'لا يوجد ICT OB صالح على $timeframe',
-          style: const TextStyle(
-            color: Colors.grey,
-          ),
-        ),
-      );
+    if (!isValidZone(zone)) {
+      return const SizedBox.shrink();
     }
-
-    final zoneColor =
-        zone.breaker ? Colors.orange : color;
-
-    final zoneTitle = zone.breaker
-        ? 'ICT Breaker ($timeframe)'
-        : 'ICT Bullish OB ($timeframe)';
 
     return Padding(
       padding: const EdgeInsets.only(top: 5),
@@ -529,20 +531,18 @@ class _ScannerPageState extends State<ScannerPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '$zoneTitle: '
-            '${zone.low} - ${zone.high}',
+            'ICT Bullish OB ($timeframe): '
+            '${zone!.low} - ${zone.high}',
             style: TextStyle(
-              color: zoneColor,
+              color: color,
               fontWeight: FontWeight.bold,
             ),
           ),
 
           Text(
-            zone.breaker
-                ? 'المنطقة مكسورة - ليست OB صالحة للشراء'
-                : 'منطقة طلب صالحة وفق شروط ICT',
+            'منطقة طلب صالحة وفق شروط ICT',
             style: TextStyle(
-              color: zoneColor,
+              color: color,
               fontSize: 12,
             ),
           ),
@@ -551,7 +551,7 @@ class _ScannerPageState extends State<ScannerPage> {
             'البعد عن المنطقة: '
             '${zone.distance.toStringAsFixed(2)}%',
             style: TextStyle(
-              color: zoneColor,
+              color: color,
             ),
           ),
         ],
@@ -565,225 +565,299 @@ class _ScannerPageState extends State<ScannerPage> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Text('Smart Alert Hunter V2'),
-      ),
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Smart Alert Hunter V2'),
+          ),
 
-      body: Padding(
-        padding: const EdgeInsets.all(16),
+          body: Padding(
+            padding: const EdgeInsets.all(16),
 
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
 
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
+                // الشروط: قائمة قابلة للفتح والإغلاق
+                Card(
+                  margin: EdgeInsets.zero,
 
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Theme(
+                    data: Theme.of(context).copyWith(
+                      dividerColor: Colors.transparent,
+                    ),
 
-                  children: [
-                    Text(
-                      'ماسح Binance Spot - ICT',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
+                    child: ExpansionTile(
+                      initiallyExpanded: false,
+
+                      tilePadding:
+                          const EdgeInsets.symmetric(
+                        horizontal: 14,
                       ),
-                    ),
 
-                    Text(
-                      '• أزواج USDT فقط\n'
-                      '• السعر لا يتجاوز 1 USDT\n'
-                      '• حجم تداول 24 ساعة لا يقل عن 500,000 USDT\n'
-                      '• اكتشاف ICT Bullish OB على 1D\n'
-                      '• اكتشاف ICT Bullish OB على 4H\n'
-                      '• Swing Lookback = 10\n'
-                      '• Use Candle Body = true\n'
-                      '• أحدث منطقة OB فقط\n'
-                      '• لا يوجد فلتر EMA\n'
-                      '• تمييز المناطق المكسورة Breaker\n'
-                      'هذه قائمة تصفية وتحليل أولي وليست إشارة شراء.',
-
-                      style: TextStyle(height: 1.6),
-                    ),
-
-                    SizedBox(height: 8),
-
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.circle,
-                          color: Colors.green,
-                          size: 12,
-                        ),
-                        SizedBox(width: 5),
-                        Text('1D - يومي'),
-
-                        SizedBox(width: 18),
-
-                        Icon(
-                          Icons.circle,
-                          color: Colors.blue,
-                          size: 12,
-                        ),
-                        SizedBox(width: 5),
-                        Text('4H - أربع ساعات'),
-                      ],
-                    ),
-
-                    SizedBox(height: 5),
-
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.circle,
-                          color: Colors.orange,
-                          size: 12,
-                        ),
-                        SizedBox(width: 5),
-                        Text('Breaker - منطقة مكسورة'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            FilledButton.icon(
-              onPressed: loading || analyzing ? null : scan,
-
-              icon: const Icon(Icons.refresh),
-
-              label: Text(
-                loading
-                    ? 'جارٍ الفحص...'
-                    : 'فحص السوق الآن',
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            OutlinedButton.icon(
-              onPressed: coins.isEmpty ||
-                      loading ||
-                      analyzing
-                  ? null
-                  : analyzeOrderBlocks,
-
-              icon: const Icon(Icons.analytics_outlined),
-
-              label: Text(
-                analyzing
-                    ? 'جارٍ تحليل ICT OB...'
-                    : 'تحليل مناطق ICT OB 1D + 4H',
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            if (analyzing)
-              const LinearProgressIndicator(),
-
-            const SizedBox(height: 8),
-
-            Text(
-              status,
-              textAlign: TextAlign.center,
-            ),
-
-            const SizedBox(height: 8),
-
-            Expanded(
-              child: coins.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'لا توجد نتائج معروضة حالياً',
+                      childrenPadding:
+                          const EdgeInsets.fromLTRB(
+                        14,
+                        0,
+                        14,
+                        12,
                       ),
-                    )
 
-                  : ListView.separated(
-                      itemCount: coins.length,
+                      leading: const Icon(Icons.tune),
 
-                      separatorBuilder: (_, __) =>
-                          const Divider(height: 1),
+                      title: const Text(
+                        'شروط الفحص',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
 
-                      itemBuilder: (context, index) {
-                        final c = coins[index];
+                      subtitle: const Text(
+                        'اضغط لعرض الشروط وإخفائها',
+                        style: TextStyle(fontSize: 11),
+                      ),
 
-                        final zone1D =
-                            obZones1D[c.symbol];
+                      children: const [
+                        Align(
+                          alignment: Alignment.centerRight,
 
-                        final zone4H =
-                            obZones4H[c.symbol];
-
-                        final wasAnalyzed =
-                            analyzedSymbols.contains(c.symbol);
-
-                        return ListTile(
-                          title: Text(
-                            c.symbol,
-                            textDirection: TextDirection.ltr,
-
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          subtitle: Column(
+                          child: Column(
                             crossAxisAlignment:
                                 CrossAxisAlignment.start,
 
                             children: [
                               Text(
-                                'حجم 24 ساعة: '
-                                '${c.volume.toStringAsFixed(0)} USDT',
+                                'ماسح Binance Spot - ICT',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
 
-                              buildZoneInfo(
-                                '1D',
-                                zone1D,
-                                Colors.green,
-                                wasAnalyzed,
+                              Text(
+                                '• أزواج USDT فقط\n'
+                                '• السعر لا يتجاوز 1 USDT\n'
+                                '• حجم تداول 24 ساعة لا يقل عن 500,000 USDT\n'
+                                '• اكتشاف ICT Bullish OB على 1D\n'
+                                '• اكتشاف ICT Bullish OB على 4H\n'
+                                '• Swing Lookback = 10\n'
+                                '• Use Candle Body = true\n'
+                                '• أحدث منطقة OB فقط\n'
+                                '• لا يوجد فلتر EMA\n'
+                                '• تمييز المناطق المكسورة Breaker\n'
+                                'هذه قائمة تصفية وتحليل أولي وليست إشارة شراء.',
+
+                                style: TextStyle(height: 1.6),
                               ),
 
-                              buildZoneInfo(
-                                '4H',
-                                zone4H,
-                                Colors.blue,
-                                wasAnalyzed,
+                              SizedBox(height: 8),
+
+                              Wrap(
+                                spacing: 16,
+                                runSpacing: 6,
+
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        color: Colors.green,
+                                        size: 12,
+                                      ),
+                                      SizedBox(width: 5),
+                                      Text('1D - يومي'),
+                                    ],
+                                  ),
+
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        color: Colors.blue,
+                                        size: 12,
+                                      ),
+                                      SizedBox(width: 5),
+                                      Text('4H - أربع ساعات'),
+                                    ],
+                                  ),
+
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.circle,
+                                        color: Colors.orange,
+                                        size: 12,
+                                      ),
+                                      SizedBox(width: 5),
+                                      Text('Breaker - منطقة مكسورة'),
+                                    ],
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-
-                          trailing: Text(
-                            c.price.toStringAsFixed(6),
-                            textDirection: TextDirection.ltr,
-
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        );
-                      },
+                        ),
+                      ],
                     ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                FilledButton.icon(
+                  onPressed:
+                      loading || analyzing ? null : scan,
+
+                  icon: const Icon(Icons.refresh),
+
+                  label: Text(
+                    loading
+                        ? 'جارٍ الفحص...'
+                        : 'فحص السوق الآن',
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                OutlinedButton.icon(
+                  onPressed:
+                      coins.isEmpty || loading || analyzing
+                          ? null
+                          : analyzeOrderBlocks,
+
+                  icon: const Icon(
+                    Icons.analytics_outlined,
+                  ),
+
+                  label: Text(
+                    analyzing
+                        ? 'جارٍ تحليل ICT OB...'
+                        : 'تحليل مناطق ICT OB 1D + 4H',
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                if (analyzing)
+                  const LinearProgressIndicator(),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  status,
+                  textAlign: TextAlign.center,
+                ),
+
+                const SizedBox(height: 8),
+
+                Expanded(
+                  child: displayedCoins.isEmpty
+                      ? Center(
+                          child: Text(
+                            hasAnalysisRun
+                                ? (analyzing
+                                    ? 'جارٍ التحليل... ستظهر العملات الصالحة فقط'
+                                    : 'لا توجد عملات لديها ICT OB صالح على 1D أو 4H')
+                                : 'لا توجد نتائج معروضة حالياً',
+
+                            textAlign: TextAlign.center,
+                          ),
+                        )
+
+                      : ListView.separated(
+                          itemCount: displayedCoins.length,
+
+                          separatorBuilder: (_, __) =>
+                              const Divider(height: 1),
+
+                          itemBuilder: (context, index) {
+                            final c = displayedCoins[index];
+
+                            final zone1D =
+                                obZones1D[c.symbol];
+
+                            final zone4H =
+                                obZones4H[c.symbol];
+
+                            final nearest =
+                                nearestValidDistance(c.symbol);
+
+                            return ListTile(
+                              title: Text(
+                                c.symbol,
+                                textDirection:
+                                    TextDirection.ltr,
+
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+
+                              subtitle: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+
+                                children: [
+                                  Text(
+                                    'حجم 24 ساعة: '
+                                    '${c.volume.toStringAsFixed(0)} USDT',
+                                  ),
+
+                                  if (nearest != null)
+                                    Text(
+                                      'أقرب منطقة OB: '
+                                      '${nearest.toStringAsFixed(2)}%',
+
+                                      style: const TextStyle(
+                                        color: Colors.teal,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+
+                                  buildZoneInfo(
+                                    '1D',
+                                    zone1D,
+                                    Colors.green,
+                                  ),
+
+                                  buildZoneInfo(
+                                    '4H',
+                                    zone4H,
+                                    Colors.blue,
+                                  ),
+                                ],
+                              ),
+
+                              trailing: Text(
+                                c.price.toStringAsFixed(6),
+                                textDirection:
+                                    TextDirection.ltr,
+
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+
+                const Text(
+                  'تنبيه: لا ينفذ التطبيق صفقات ولا يضمن الربح. '
+                  'تحقق من التحليل قبل اتخاذ أي قرار.',
+
+                  textAlign: TextAlign.center,
+
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey,
+                  ),
+                ),
+              ],
             ),
-
-            const Text(
-              'تنبيه: لا ينفذ التطبيق صفقات ولا يضمن الربح. '
-              'تحقق من التحليل قبل اتخاذ أي قرار.',
-
-              textAlign: TextAlign.center,
-
-              style: TextStyle(
-                fontSize: 11,
-                color: Colors.grey,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
