@@ -82,6 +82,10 @@ class _ScannerPageState extends State<ScannerPage> {
   bool loading = false;
   bool analyzing = false;
   bool hasAnalysisRun = false;
+  int selectedTab = 0;
+  DateTime? lastScanAt;
+  static const Color neon = Color(0xFF39FF14);
+  Future<void> runFullScan() async { await scan(); if (mounted && coins.isNotEmpty) { await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); } }
 
   String status = 'اضغط على تحديث لجلب أزواج Binance Spot';
 
@@ -559,12 +563,98 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
-  // =====================================================
-  // واجهة التطبيق
-  // =====================================================
+
+  Widget panel(Widget child) => Container(
+    margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: const Color(0xFF042511), borderRadius: BorderRadius.circular(18), border: Border.all(color: neon)),
+    child: child,
+  );
+
+  Widget homeView() => ListView(padding: const EdgeInsets.all(8), children: [
+    panel(const Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22))),
+    panel(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('اكتشف العملات الواعدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 24)),
+      Text('بأدق المعايير وأسرع التنبيهات', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold)),
+    ])),
+    panel(const Text('ملخص شروط الفحص: أزواج USDT | السعر ≤ 1 USDT | حجم التداول ≥ 500K | تحليل OB 1D + 4H', style: TextStyle(color: Colors.white))),
+    Row(children: [
+      Expanded(child: ElevatedButton.icon(onPressed: () => setState(() => selectedTab=1), icon: const Icon(Icons.tune), label: const Text('شروط الفحص'))),
+      const SizedBox(width: 8),
+      Expanded(child: ElevatedButton.icon(onPressed: loading || analyzing ? null : runFullScan, icon: const Icon(Icons.search), label: const Text('بدء الفحص الآن'))),
+    ]),
+    panel(Row(children: [
+      Expanded(child: Text('الأزواج: ' + coins.length.toString(), style: const TextStyle(color: Colors.white))),
+      Expanded(child: Text('العملات الصالحة: ' + displayedCoins.length.toString(), style: const TextStyle(color: Colors.white))),
+    ])),
+    panel(Text('آخر فحص: ' + (lastScanAt?.toString() ?? 'لم يتم الفحص بعد'), style: const TextStyle(color: Colors.white))),
+    if (loading || analyzing) const LinearProgressIndicator(),
+    panel(Text(status, style: const TextStyle(color: Colors.white70))),
+    const Text('أحدث النتائج', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+    ...displayedCoins.take(3).map((c) => panel(Text(c.symbol + '  ' + c.price.toString(), style: const TextStyle(color: Colors.white)))),
+    ElevatedButton.icon(onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null, icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص')),
+    const Text('⚠️ التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', textAlign: TextAlign.center, style: TextStyle(color: Colors.amber)),
+  ]);
+
+  Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
+    panel(const Text('شروط الفحص', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
+    panel(const Text('• أزواج Binance Spot / USDT فقط\n• السعر لا يتجاوز 1 USDT\n• حجم تداول 24 ساعة لا يقل عن 500,000 USDT\n• تحليل ICT Bullish OB على 1D و4H\n• ترتيب النتائج من الأقرب إلى الأبعد', style: TextStyle(color: Colors.white, height: 1.8))),
+    ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('اعتماد الشروط')),
+  ]);
+
+  Widget resultsView() => Column(children: [
+    panel(const Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+    Expanded(child: displayedCoins.isEmpty ? const Center(child: Text('لا توجد نتائج بعد', style: TextStyle(color: Colors.white70))) : ListView.builder(
+      itemCount: displayedCoins.length,
+      itemBuilder: (context, index) {
+        final c=displayedCoins[index];
+        return Card(color: const Color(0xFF042511), child: ListTile(
+          leading: CircleAvatar(backgroundColor: neon, child: Text((index+1).toString(), style: const TextStyle(color: Colors.black))),
+          title: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white)),
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('حجم 24 ساعة: ' + c.volume.toStringAsFixed(0), style: const TextStyle(color: Colors.white70)),
+            buildZoneInfo('1D', obZones1D[c.symbol], Colors.green),
+            buildZoneInfo('4H', obZones4H[c.symbol], Colors.blue),
+          ]),
+          trailing: Text(c.price.toString(), style: const TextStyle(color: Colors.white)),
+        ));
+      },
+    )),
+  ]);
+
+  Widget infoView(String title, IconData icon, String message) => ListView(children: [
+    panel(Row(children: [Icon(icon, color: neon), const SizedBox(width: 8), Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))])),
+    panel(Text(message, style: const TextStyle(color: Colors.white70))),
+  ]);
 
   @override
-  Widget build(BuildContext context) => Directionality(
+  Widget build(BuildContext context) {
+    final pages = [
+      homeView(),
+      conditionsView(),
+      resultsView(),
+      infoView('التنبيهات', Icons.notifications, 'ستظهر هنا تنبيهات اقتراب السعر من مناطق OB.'),
+      infoView('التقارير', Icons.bar_chart, 'إجمالي الأزواج المفحوصة: ' + coins.length.toString()),
+      infoView('الإعدادات', Icons.settings, 'لغة التطبيق: العربية\nالإصدار: Smart Alert Hunter V2'),
+    ];
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+      backgroundColor: const Color(0xFF001006),
+      appBar: AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: const Color(0xFF00220D), foregroundColor: Colors.white),
+      body: IndexedStack(index: selectedTab, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedTab,
+        onDestinationSelected: (value) => setState(() => selectedTab=value),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home), label: 'الرئيسية'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'الشروط'),
+          NavigationDestination(icon: Icon(Icons.analytics), label: 'النتائج'),
+          NavigationDestination(icon: Icon(Icons.notifications), label: 'التنبيهات'),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'التقارير'),
+          NavigationDestination(icon: Icon(Icons.settings), label: 'الإعدادات'),
+        ],
+      ),
+    ));
+  }
+ => Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
           appBar: AppBar(
