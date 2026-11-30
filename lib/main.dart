@@ -88,6 +88,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   String appLanguage = 'ar';
   bool darkMode = true;
+  bool continuousObMonitoringEnabled = false;
 
   String _tr(String ar, String fr, String en) =>
       appLanguage == 'fr' ? fr : appLanguage == 'en' ? en : ar;
@@ -137,6 +138,7 @@ class _ScannerPageState extends State<ScannerPage> {
     setState(() {
       appLanguage = prefs.getString('smart_alert_language') ?? 'ar';
       darkMode = prefs.getBool('smart_alert_dark_mode') ?? true;
+      continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
       appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
     });
   }
@@ -145,6 +147,12 @@ class _ScannerPageState extends State<ScannerPage> {
     setState(() => appLanguage = value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('smart_alert_language', value);
+  }
+
+  Future<void> _setContinuousObMonitoring(bool value) async {
+    setState(() => continuousObMonitoringEnabled = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('smart_alert_continuous_ob_monitoring', value);
   }
 
   Future<void> _setDarkMode(bool value) async {
@@ -1269,6 +1277,14 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
     panel(Text(_tr('التنبيهات','Alertes','Alerts'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(SwitchListTile(
+      value: continuousObMonitoringEnabled,
+      onChanged: _setContinuousObMonitoring,
+      activeColor: neon,
+      secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? neon : secondaryText),
+      title: Text(_tr('البحث المستمر عن مناطق OB الجديدة','Recherche continue des nouvelles zones OB','Continuous search for new OB zones'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      subtitle: Text(continuousObMonitoringEnabled ? _tr('الخيار مفعّل — ربط خدمة المراقبة والإشعارات قيد التجهيز','Option activée — connexion du service de surveillance et des notifications en préparation','Enabled — monitoring and push notification service setup is pending') : _tr('متوقف — فعّله لطلب تشغيل المراقبة المستمرة','Désactivé — activez pour demander la surveillance continue','Off — enable to request continuous monitoring'), style: TextStyle(color: secondaryText)),
+    )),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
       panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
     else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
