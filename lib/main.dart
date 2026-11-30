@@ -5,20 +5,24 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
+
 void main() => runApp(const SmartAlertApp());
 
 class SmartAlertApp extends StatelessWidget {
   const SmartAlertApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Smart Alert Hunter',
-        theme: ThemeData(
-          colorSchemeSeed: Colors.teal,
-          useMaterial3: true,
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+        valueListenable: appThemeMode,
+        builder: (context, mode, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Smart Alert Hunter',
+          theme: ThemeData(colorSchemeSeed: Colors.green, brightness: Brightness.light, useMaterial3: true),
+          darkTheme: ThemeData(colorSchemeSeed: Colors.green, brightness: Brightness.dark, useMaterial3: true),
+          themeMode: mode,
+          home: const ScannerPage(),
         ),
-        home: const ScannerPage(),
       );
 }
 
@@ -82,10 +86,64 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage> {
 
+  String appLanguage = 'ar';
+  bool darkMode = true;
+
+  String _tr(String ar, String fr, String en) =>
+      appLanguage == 'fr' ? fr : appLanguage == 'en' ? en : ar;
+
+  Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFF1F8F2);
+  Color get primaryText => darkMode ? Colors.white : const Color(0xFF12351D);
+  Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
+
   @override
   void initState() {
     super.initState();
     _restoreSavedScan();
+    _restorePreferences();
+  }
+
+  Future<void> _restorePreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      appLanguage = prefs.getString('smart_alert_language') ?? 'ar';
+      darkMode = prefs.getBool('smart_alert_dark_mode') ?? true;
+      appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
+    });
+  }
+
+  Future<void> _setLanguage(String value) async {
+    setState(() => appLanguage = value);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('smart_alert_language', value);
+  }
+
+  Future<void> _setDarkMode(bool value) async {
+    setState(() => darkMode = value);
+    appThemeMode.value = value ? ThemeMode.dark : ThemeMode.light;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('smart_alert_dark_mode', value);
+  }
+
+  void _chooseLanguage() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: darkMode ? const Color(0xFF001B0B) : Colors.white,
+      builder: (sheetContext) => SafeArea(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(title: Text(_tr('اختر لغة التطبيق','Choisir la langue','Choose app language'), style: TextStyle(color: darkMode ? Colors.white : Colors.black, fontWeight: FontWeight.bold))),
+          for (final item in [('ar','العربية','🇩🇿'),('fr','Français','🇫🇷'),('en','English','🇬🇧')])
+            RadioListTile<String>(
+              value: item.$1,
+              groupValue: appLanguage,
+              title: Text(item.$3 + '  ' + item.$2, style: TextStyle(color: darkMode ? Colors.white : Colors.black)),
+              onChanged: (v) { if (v != null) { _setLanguage(v); Navigator.pop(sheetContext); } },
+            ),
+        ],
+      )),
+    );
   }
 
   Future<void> _restoreSavedScan() async {
@@ -705,7 +763,7 @@ class _ScannerPageState extends State<ScannerPage> {
     margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [Color(0xFF063719), Color(0xFF001609)]),
+      gradient: LinearGradient(colors: darkMode ? const [Color(0xFF063719), Color(0xFF001609)] : const [Color(0xFFFFFFFF), Color(0xFFE4F4E8)]),
       borderRadius: BorderRadius.circular(20),
       border: Border.all(color: neon.withOpacity(.9), width: 1.3),
       boxShadow: [BoxShadow(color: neon.withOpacity(.18), blurRadius: 10)],
@@ -1096,10 +1154,32 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(const Text('الإعدادات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21))),
-    panel(const ListTile(leading: Icon(Icons.language, color: neon), title: Text('لغة التطبيق', style: TextStyle(color: Colors.white)), subtitle: Text('العربية', style: TextStyle(color: Colors.white70)))),
-    panel(const ListTile(leading: Icon(Icons.sync, color: neon), title: Text('مصدر بيانات السوق', style: TextStyle(color: Colors.white)), subtitle: Text('Binance Spot API', style: TextStyle(color: Colors.white70)))),
-    panel(const ListTile(leading: Icon(Icons.info_outline, color: neon), title: Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white)), subtitle: Text('نسخة تجريبية — لا تنفذ صفقات ولا تضمن الأرباح', style: TextStyle(color: Colors.white70)))),
+    panel(Text(_tr('الإعدادات','Paramètres','Settings'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(ListTile(
+      onTap: _chooseLanguage,
+      leading: const Icon(Icons.language, color: neon),
+      title: Text(_tr('لغة التطبيق','Langue de l’application','App language'), style: TextStyle(color: primaryText)),
+      subtitle: Text(appLanguage == 'ar' ? 'العربية' : appLanguage == 'fr' ? 'Français' : 'English', style: TextStyle(color: secondaryText)),
+      trailing: Icon(Icons.chevron_right, color: secondaryText),
+    )),
+    panel(SwitchListTile(
+      value: darkMode,
+      onChanged: _setDarkMode,
+      secondary: Icon(darkMode ? Icons.dark_mode : Icons.light_mode, color: neon),
+      title: Text(_tr('الوضع الداكن','Mode sombre','Dark mode'), style: TextStyle(color: primaryText)),
+      subtitle: Text(darkMode ? _tr('مفعّل','Activé','On') : _tr('الوضع الفاتح مفعّل','Mode clair activé','Light mode on'), style: TextStyle(color: secondaryText)),
+      activeColor: neon,
+    )),
+    panel(ListTile(
+      leading: const Icon(Icons.sync, color: neon),
+      title: Text(_tr('مصدر بيانات السوق','Source des données du marché','Market data source'), style: TextStyle(color: primaryText)),
+      subtitle: Text('Binance Spot API', style: TextStyle(color: secondaryText)),
+    )),
+    panel(ListTile(
+      leading: const Icon(Icons.info_outline, color: neon),
+      title: Text('Smart Alert Hunter V2', style: TextStyle(color: primaryText)),
+      subtitle: Text(_tr('نسخة تجريبية — لا تنفذ صفقات ولا تضمن الأرباح','Version expérimentale — n’exécute pas de transactions et ne garantit aucun profit','Experimental version — does not execute trades or guarantee profits'), style: TextStyle(color: secondaryText)),
+    )),
   ]);
 
   @override
@@ -1113,19 +1193,19 @@ class _ScannerPageState extends State<ScannerPage> {
       settingsView(),
     ];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
-      backgroundColor: const Color(0xFF001006),
-      appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: const Color(0xFF00220D), foregroundColor: Colors.white),
+      backgroundColor: pageBackground,
+      appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
       body: IndexedStack(index: selectedTab, children: pages),
       bottomNavigationBar: selectedTab == 2 ? null : NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (value) => setState(() => selectedTab=value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'الرئيسية'),
-          NavigationDestination(icon: Icon(Icons.tune), label: 'الشروط'),
-          NavigationDestination(icon: Icon(Icons.analytics), label: 'النتائج'),
-          NavigationDestination(icon: Icon(Icons.notifications), label: 'التنبيهات'),
-          NavigationDestination(icon: Icon(Icons.bar_chart), label: 'التقارير'),
-          NavigationDestination(icon: Icon(Icons.settings), label: 'الإعدادات'),
+          NavigationDestination(icon: Icon(Icons.home), label: _tr('الرئيسية','Accueil','Home')),
+          NavigationDestination(icon: Icon(Icons.tune), label: _tr('الشروط','Conditions','Conditions')),
+          NavigationDestination(icon: Icon(Icons.analytics), label: _tr('النتائج','Résultats','Results')),
+          NavigationDestination(icon: Icon(Icons.notifications), label: _tr('التنبيهات','Alertes','Alerts')),
+          NavigationDestination(icon: Icon(Icons.bar_chart), label: _tr('التقارير','Rapports','Reports')),
+          NavigationDestination(icon: Icon(Icons.settings), label: _tr('الإعدادات','Paramètres','Settings')),
         ],
       ),
     ));
