@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/home-dashboard-redesign
+      - feature/firebase-background-alerts
 permissions:
   contents: read
 
