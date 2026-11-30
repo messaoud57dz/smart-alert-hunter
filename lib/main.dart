@@ -92,6 +92,34 @@ class _ScannerPageState extends State<ScannerPage> {
   String _tr(String ar, String fr, String en) =>
       appLanguage == 'fr' ? fr : appLanguage == 'en' ? en : ar;
 
+  String _label(String value) {
+    const translations = <String, List<String>>{
+      '1. أزواج التداول': ['1. Paires de trading', '1. Trading pairs'],
+      '2. سعر العملة (USDT)': ['2. Prix de la monnaie (USDT)', '2. Coin price (USDT)'],
+      '3. حجم التداول خلال 24 ساعة': ['3. Volume sur 24 heures', '3. 24-hour trading volume'],
+      '4. تحليل مناطق الطلب (Order Block)': ['4. Analyse des zones de demande (Order Block)', '4. Demand zone analysis (Order Block)'],
+      '5. مسافة الاقتراب من المنطقة': ['5. Distance jusqu’à la zone', '5. Distance to the zone'],
+      '6. منطقة الاقتراب': ['6. Zone de proximité', '6. Proximity zone'],
+      'جميع الأزواج': ['Toutes les paires', 'All pairs'],
+      'أزواج USDT فقط': ['Paires USDT uniquement', 'USDT pairs only'],
+      'اختيار زوج محدد': ['Choisir une paire', 'Choose a specific pair'],
+      'أقل من أو يساوي 1 USDT': ['Inférieur ou égal à 1 USDT', 'Less than or equal to 1 USDT'],
+      'أقل من أو يساوي 2 USDT': ['Inférieur ou égal à 2 USDT', 'Less than or equal to 2 USDT'],
+      'بدون حد للسعر': ['Sans limite de prix', 'No price limit'],
+      'بدون حد أعلى': ['Sans limite supérieure', 'No upper limit'],
+      'تحليل الفريمين 1D + 4H': ['Analyser les deux unités 1D + 4H', 'Analyze both timeframes 1D + 4H'],
+      'تحليل يومي فقط (1D)': ['Journalier uniquement (1D)', 'Daily only (1D)'],
+      'تحليل أربع ساعات فقط (4H)': ['4 heures uniquement (4H)', '4 hours only (4H)'],
+      'بدون شرط اقتراب': ['Sans condition de proximité', 'No proximity condition'],
+      'منطقة OB اليومية (1D)': ['Zone OB journalière (1D)', 'Daily OB zone (1D)'],
+      'منطقة OB أربع ساعات (4H)': ['Zone OB de 4 heures (4H)', '4-hour OB zone (4H)'],
+      'المنطقتان معاً (1D + 4H)': ['Les deux zones (1D + 4H)', 'Both zones (1D + 4H)'],
+    };
+    final translated = translations[value];
+    if (translated == null) return value;
+    return appLanguage == 'fr' ? translated[0] : appLanguage == 'en' ? translated[1] : value;
+  }
+
   Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFF1F8F2);
   Color get primaryText => darkMode ? Colors.white : const Color(0xFF12351D);
   Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
@@ -907,7 +935,7 @@ class _ScannerPageState extends State<ScannerPage> {
             iconColor: neon,
             collapsedIconColor: neon,
             leading: Icon(icon, color: neon),
-            title: Text(title, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+            title: Text(_label(title), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
             children: [Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: child)],
           ),
         );
@@ -915,7 +943,7 @@ class _ScannerPageState extends State<ScannerPage> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           activeColor: neon,
-          title: Text(title, style: TextStyle(color: primaryText, fontSize: 13)),
+          title: Text(_label(title), style: TextStyle(color: primaryText, fontSize: 13)),
           value: value,
           groupValue: current,
           onChanged: (v) { if (v != null) { change(v); setSheet(() {}); setState(() {}); } },
