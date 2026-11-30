@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "900934280707",
+    "project_id": "smart-alert-hunter-v2",
+    "storage_bucket": "smart-alert-hunter-v2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:900934280707:android:30f569e6df1016ee715036",
+        "android_client_info": {
+          "package_name": "com.messaoud57dz.smartalerthunter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBqlIU03LqqG01B6p_vRWchqUw8CeY2XmQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
