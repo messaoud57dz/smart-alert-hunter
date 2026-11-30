@@ -299,6 +299,10 @@ class _ScannerPageState extends State<ScannerPage> {
   final Map<String, ObZone?> obZones4H = {};
   final Set<String> analyzedSymbols = {};
 
+  double get analysisProgress => coins.isEmpty
+      ? 0.0
+      : (analyzedSymbols.length / coins.length).clamp(0.0, 1.0).toDouble();
+
   static const int swingLookback = 10;
   static const int candleLimit = 1000;
 
@@ -790,20 +794,28 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   Widget _metric(String value, String label, IconData icon) => Expanded(
-    child: Container(
-      margin: const EdgeInsets.symmetric(horizontal: 3),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF03250F),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: neon.withOpacity(.75)),
+    child: SizedBox(
+      height: 104,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        decoration: BoxDecoration(
+          color: const Color(0xFF03250F),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: neon.withOpacity(.75)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: neon, size: 22),
+            const SizedBox(height: 4),
+            Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 19)),
+            const SizedBox(height: 2),
+            Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: secondaryText, fontSize: 11, height: 1.1)),
+          ],
+        ),
       ),
-      child: Column(children: [
-        Icon(icon, color: neon, size: 22),
-        const SizedBox(height: 4),
-        Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 19)),
-        Text(label, textAlign: TextAlign.center, style: TextStyle(color: secondaryText, fontSize: 11)),
-      ]),
     ),
   );
 
@@ -1060,9 +1072,11 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget homeView() => ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12), children: [
     panel(Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: neon.withOpacity(.55), width: 1.1),
+        boxShadow: [BoxShadow(color: neon.withOpacity(.16), blurRadius: 18, spreadRadius: 1)],
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1081,7 +1095,7 @@ class _ScannerPageState extends State<ScannerPage> {
           child: Icon(Icons.bar_chart, color: neon.withOpacity(.22), size: 42),
         ),
         Column(children: [
-          const Text('🐂  Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+          const Text('🐂  Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: .3)),
           const SizedBox(height: 7),
           Text(_tr('اكتشف العملات الواعدة','Découvrez les cryptomonnaies prometteuses','Discover promising coins'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 23)),
           Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
@@ -1125,7 +1139,28 @@ class _ScannerPageState extends State<ScannerPage> {
       Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: TextStyle(color: primaryText))),
       if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
     ])),
-    if (loading || analyzing) const LinearProgressIndicator(color: neon, backgroundColor: Colors.white12),
+    if (analyzing || (hasAnalysisRun && analyzedSymbols.isNotEmpty))
+      panel(Column(children: [
+        Row(children: [
+          Expanded(child: Text('تقدم تحليل الأزواج', style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+          Text('${(analysisProgress * 100).round()}%', style: const TextStyle(color: neon, fontWeight: FontWeight.bold, fontSize: 16)),
+        ]),
+        const SizedBox(height: 9),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(
+            value: analysisProgress,
+            minHeight: 10,
+            color: neon,
+            backgroundColor: Colors.white12,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text('${analyzedSymbols.length} / ${coins.length} زوج', style: TextStyle(color: secondaryText, fontSize: 11)),
+        ),
+      ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
     ElevatedButton.icon(
       onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null,
@@ -1301,7 +1336,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ];
     return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
       backgroundColor: pageBackground,
-      appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
+      appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
       body: Stack(children: [
         Positioned.fill(
           child: IgnorePointer(
@@ -1311,12 +1346,13 @@ class _ScannerPageState extends State<ScannerPage> {
         IndexedStack(index: selectedTab, children: pages),
       ]),
       bottomNavigationBar: selectedTab == 2 ? null : NavigationBar(
-        selectedIndex: selectedTab,
-        onDestinationSelected: (value) => setState(() => selectedTab=value),
+        selectedIndex: selectedTab == 3 ? 1 : selectedTab == 4 ? 2 : selectedTab == 5 ? 3 : 0,
+        onDestinationSelected: (value) {
+          const destinationTabs = [0, 3, 4, 5];
+          setState(() => selectedTab = destinationTabs[value]);
+        },
         destinations: [
           NavigationDestination(icon: Icon(Icons.home), label: _tr('الرئيسية','Accueil','Home')),
-          NavigationDestination(icon: Icon(Icons.tune), label: _tr('الشروط','Conditions','Conditions')),
-          NavigationDestination(icon: Icon(Icons.analytics), label: _tr('النتائج','Résultats','Results')),
           NavigationDestination(icon: Icon(Icons.notifications), label: _tr('التنبيهات','Alertes','Alerts')),
           NavigationDestination(icon: Icon(Icons.bar_chart), label: _tr('التقارير','Rapports','Reports')),
           NavigationDestination(icon: Icon(Icons.settings), label: _tr('الإعدادات','Paramètres','Settings')),
