@@ -783,8 +783,8 @@ class _ScannerPageState extends State<ScannerPage> {
       child: Column(children: [
         Icon(icon, color: neon, size: 22),
         const SizedBox(height: 4),
-        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 19)),
-        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 19)),
+        Text(label, textAlign: TextAlign.center, style: TextStyle(color: secondaryText, fontSize: 11)),
       ]),
     ),
   );
@@ -865,7 +865,7 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
       child: Column(children: [
         Row(children: [
-          CircleAvatar(radius: 16, backgroundColor: const Color(0xFF087B25), child: Text('${index + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          CircleAvatar(radius: 16, backgroundColor: const Color(0xFF087B25), child: Text('${index + 1}', style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
           const SizedBox(width: 7),
           Expanded(child: _copyField('العملة', coin.symbol, color: const Color(0xFF075A20), fontSize: 14)),
           const SizedBox(width: 6),
@@ -892,7 +892,7 @@ class _ScannerPageState extends State<ScannerPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF001B0B),
+      backgroundColor: darkMode ? const Color(0xFF001B0B) : const Color(0xFFF1F8F2),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheet) {
         Widget section(String title, Widget child, IconData icon) => Container(
@@ -907,7 +907,7 @@ class _ScannerPageState extends State<ScannerPage> {
             iconColor: neon,
             collapsedIconColor: neon,
             leading: Icon(icon, color: neon),
-            title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            title: Text(title, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
             children: [Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: child)],
           ),
         );
@@ -915,7 +915,7 @@ class _ScannerPageState extends State<ScannerPage> {
           dense: true,
           contentPadding: EdgeInsets.zero,
           activeColor: neon,
-          title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13)),
+          title: Text(title, style: TextStyle(color: primaryText, fontSize: 13)),
           value: value,
           groupValue: current,
           onChanged: (v) { if (v != null) { change(v); setSheet(() {}); setState(() {}); } },
@@ -934,14 +934,14 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('جميع الأزواج', 'all', pairMode, (v) => pairMode=v),
                 choice('أزواج USDT فقط', 'usdt', pairMode, (v) => pairMode=v),
                 choice('اختيار زوج محدد', 'custom', pairMode, (v) => pairMode=v),
-                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { customSymbol=v; }),
+                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { customSymbol=v; }),
               ]), Icons.currency_exchange),
               section('2. سعر العملة (USDT)', Column(children: [
                 choice('أقل من أو يساوي 1 USDT', 1.0, maxPrice, (v) => maxPrice=v),
                 choice('أقل من أو يساوي 2 USDT', 2.0, maxPrice, (v) => maxPrice=v),
                 choice('بدون حد للسعر', null, maxPrice, (v) => maxPrice=v),
                 const Divider(color: Colors.white24),
-                TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
+                TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
               ]), Icons.attach_money),
               section('3. حجم التداول خلال 24 ساعة', Column(children: [
                 choice('≤ 500,000 USDT', 500000.0, maxVolume, (v) => maxVolume=v),
@@ -949,7 +949,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('≤ 5,000,000 USDT', 5000000.0, maxVolume, (v) => maxVolume=v),
                 choice('≤ 10,000,000 USDT', 10000000.0, maxVolume, (v) => maxVolume=v),
                 choice('بدون حد أعلى', null, maxVolume, (v) => maxVolume=v),
-                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أقصى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxVolume=n; setSheet((){}); setState((){});} }),
+                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أقصى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
@@ -960,7 +960,7 @@ class _ScannerPageState extends State<ScannerPage> {
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
                   choice(p == null ? 'بدون شرط اقتراب' : 'مسافة ${p.toStringAsFixed(0)}% أو أقل', p, proximityPercent, (v) => proximityPercent=v),
-                TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'تحديد مسافة مخصصة (%)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
+                TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'تحديد مسافة مخصصة (%)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
               ]), Icons.radar),
               section('6. منطقة الاقتراب', Column(children: [
                 choice('منطقة OB اليومية (1D)', '1d', proximityTarget, (v) => proximityTarget=v),
@@ -1007,7 +1007,7 @@ class _ScannerPageState extends State<ScannerPage> {
         const Spacer(),
         IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: neon)),
       ]),
-      Text(_conditionsSummary(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, height: 1.5)),
+      Text(_conditionsSummary(), textAlign: TextAlign.center, style: TextStyle(color: primaryText, height: 1.5)),
     ])),
     Row(children: [
       Expanded(child: ElevatedButton.icon(
@@ -1033,11 +1033,11 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(Row(children: [
       const Icon(Icons.access_time, color: neon),
       const SizedBox(width: 8),
-      Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: const TextStyle(color: Colors.white))),
+      Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: TextStyle(color: primaryText))),
       if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
     ])),
     if (loading || analyzing) const LinearProgressIndicator(color: neon, backgroundColor: Colors.white12),
-    panel(Text(status, style: const TextStyle(color: Colors.white70))),
+    panel(Text(status, style: TextStyle(color: secondaryText))),
     ElevatedButton.icon(
       onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null,
       icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص'),
@@ -1047,8 +1047,8 @@ class _ScannerPageState extends State<ScannerPage> {
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
       if (displayedCoins.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: Colors.white70)))
       else ...displayedCoins.take(3).map((c) => Row(children: [
-        Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-        Text(c.price.toString(), style: const TextStyle(color: Colors.white)),
+        Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+        Text(c.price.toString(), style: TextStyle(color: primaryText)),
         const SizedBox(width: 8),
         Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
       ])),
@@ -1057,7 +1057,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
     panel(Text(_tr('شروط الفحص','Conditions','Conditions'), style: TextStyle(color: primaryText, fontSize: 22, fontWeight: FontWeight.bold))),
-    panel(Text(_conditionsSummary(), style: const TextStyle(color: Colors.white))),
+    panel(Text(_conditionsSummary(), style: TextStyle(color: primaryText))),
     ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: const Text('تعديل شروط الفحص')),
     ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('العودة إلى الرئيسية')),
   ]);
@@ -1073,7 +1073,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
     Expanded(
       child: filteredCoins.isEmpty
-          ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70)))
+          ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: TextStyle(color: secondaryText)))
           : ListView.builder(
               padding: const EdgeInsets.only(bottom: 8),
               itemCount: filteredCoins.length,
@@ -1120,8 +1120,8 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget infoView(String title, IconData icon, String message) => ListView(children: [
-    panel(Row(children: [Icon(icon, color: neon), const SizedBox(width: 8), Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold))])),
-    panel(Text(message, style: const TextStyle(color: Colors.white70))),
+    panel(Row(children: [Icon(icon, color: neon), const SizedBox(width: 8), Text(title, style: TextStyle(color: primaryText, fontSize: 20, fontWeight: FontWeight.bold))])),
+    panel(Text(message, style: TextStyle(color: secondaryText))),
   ]);
 
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
@@ -1131,7 +1131,7 @@ class _ScannerPageState extends State<ScannerPage> {
     else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
       const Icon(Icons.notifications_active, color: Colors.amber),
       const SizedBox(width: 8),
-      Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: const TextStyle(color: Colors.white))),
+      Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: TextStyle(color: primaryText))),
     ]))),
     panel(const Text('هذه تنبيهات ناتجة عن آخر فحص فقط؛ لا توجد مراقبة مستمرة في الخلفية.', style: TextStyle(color: Colors.amber))),
   ]);
@@ -1144,13 +1144,13 @@ class _ScannerPageState extends State<ScannerPage> {
       Expanded(child: _reportMetric('OB 4H', obZones4H.values.where(isValidZone).length.toString())),
     ])),
     panel(_reportMetric('العملات ذات مناطق صالحة', displayedCoins.length.toString())),
-    panel(Text('آخر فحص: ' + (lastScanAt?.toString() ?? 'لا يوجد سجل بعد'), style: const TextStyle(color: Colors.white70))),
-    if (displayedCoins.isNotEmpty) ...displayedCoins.take(10).map((c) => panel(Text(c.symbol + '  |  ' + c.price.toString() + '  |  ' + c.volume.toStringAsFixed(0) + ' USDT', style: const TextStyle(color: Colors.white)))),
+    panel(Text('آخر فحص: ' + (lastScanAt?.toString() ?? 'لا يوجد سجل بعد'), style: TextStyle(color: secondaryText))),
+    if (displayedCoins.isNotEmpty) ...displayedCoins.take(10).map((c) => panel(Text(c.symbol + '  |  ' + c.price.toString() + '  |  ' + c.volume.toStringAsFixed(0) + ' USDT', style: TextStyle(color: primaryText)))),
   ]);
 
   Widget _reportMetric(String title, String value) => Column(children: [
-    Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
-    Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+    Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 20)),
+    Text(title, textAlign: TextAlign.center, style: TextStyle(color: secondaryText, fontSize: 11)),
   ]);
 
   Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
