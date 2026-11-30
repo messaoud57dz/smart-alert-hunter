@@ -971,7 +971,7 @@ class _ScannerPageState extends State<ScannerPage> {
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
                 onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
-                icon: const Icon(Icons.refresh), label: const Text('إعادة تعيين'),
+                icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
               )),
               const SizedBox(width: 8),
@@ -995,15 +995,15 @@ class _ScannerPageState extends State<ScannerPage> {
         gradient: const LinearGradient(colors: [Color(0xFF003817), Color(0xFF001508)]),
       ),
       child: const Column(children: [
-        Text('اكتشف العملات الواعدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 23)),
-        Text('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold, fontSize: 15)),
+        Text(_tr('اكتشف العملات الواعدة','Découvrez les cryptomonnaies prometteuses','Discover promising coins'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 23)),
+        Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
       ]),
     )),
     panel(Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.verified, color: neon),
         const SizedBox(width: 6),
-        const Text('ملخص شروط الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+        Text(_tr('ملخص شروط الفحص','Résumé des conditions','Scan conditions summary'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
         const Spacer(),
         IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: neon)),
       ]),
@@ -1013,14 +1013,14 @@ class _ScannerPageState extends State<ScannerPage> {
       Expanded(child: ElevatedButton.icon(
         onPressed: _openConditions,
         icon: const Icon(Icons.settings),
-        label: const Text('شروط الفحص'),
+        label: Text(_tr('شروط الفحص','Conditions','Conditions')),
         style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0754C8), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
       )),
       const SizedBox(width: 8),
       Expanded(child: ElevatedButton.icon(
         onPressed: loading || analyzing ? null : runFullScan,
         icon: const Icon(Icons.search),
-        label: const Text('بدء فحص السوق'),
+        label: Text(_tr('بدء فحص السوق','Lancer l’analyse du marché','Start market scan')),
         style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 17)),
       )),
     ]),
@@ -1044,7 +1044,7 @@ class _ScannerPageState extends State<ScannerPage> {
       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: neon), padding: const EdgeInsets.symmetric(vertical: 14)),
     ),
     panel(Column(children: [
-      const Text('أحدث النتائج', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+      Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
       if (displayedCoins.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: Colors.white70)))
       else ...displayedCoins.take(3).map((c) => Row(children: [
         Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
@@ -1056,7 +1056,7 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(const Text('شروط الفحص', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
+    panel(Text(_tr('شروط الفحص','Conditions','Conditions'), style: TextStyle(color: primaryText, fontSize: 22, fontWeight: FontWeight.bold))),
     panel(Text(_conditionsSummary(), style: const TextStyle(color: Colors.white))),
     ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: const Text('تعديل شروط الفحص')),
     ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('العودة إلى الرئيسية')),
@@ -1066,7 +1066,7 @@ class _ScannerPageState extends State<ScannerPage> {
     Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
       child: Row(children: [
-        const Expanded(child: Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18))),
+        Expanded(child: Text(_tr('نتائج الفحص','Résultats de l’analyse','Scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18))),
         if (loading || analyzing)
           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
       ]),
@@ -1090,7 +1090,7 @@ class _ScannerPageState extends State<ScannerPage> {
             constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
             onPressed: () => setState(() => selectedTab = 0),
             icon: const Icon(Icons.arrow_back, color: neon, size: 23),
-            tooltip: 'العودة إلى الرئيسية',
+            tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
           ),
           const SizedBox(width: 3),
           Expanded(
@@ -1125,7 +1125,7 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(const Text('التنبيهات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(Text(_tr('التنبيهات','Alertes','Alerts'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
       panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
     else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
@@ -1137,7 +1137,7 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(const Text('التقارير', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(Text(_tr('التقارير','Rapports','Reports'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
     panel(Row(children: [
       Expanded(child: _reportMetric('الأزواج المفحوصة', coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
@@ -1192,7 +1192,7 @@ class _ScannerPageState extends State<ScannerPage> {
       reportsView(),
       settingsView(),
     ];
-    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+    return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
       backgroundColor: pageBackground,
       appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
       body: IndexedStack(index: selectedTab, children: pages),
