@@ -1245,7 +1245,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       backgroundColor: const Color(0xFF001006),
-      appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: const Color(0xFF00220D), foregroundColor: Colors.white),
+      appBar: (selectedTab == 0 || selectedTab == 2) ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: const Color(0xFF00220D), foregroundColor: Colors.white),
       body: IndexedStack(index: selectedTab, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedTab == 3 ? 0 : selectedTab == 4 ? 1 : (selectedTab == 0 || selectedTab == 1 || selectedTab == 2) ? 2 : 3,
