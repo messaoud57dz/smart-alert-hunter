@@ -1310,6 +1310,33 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(SizedBox(
       width: double.infinity,
       child: OutlinedButton.icon(
+        onPressed: () async {
+          final token = await PushNotificationService.getFcmToken();
+          if (!mounted) return;
+          if (token == null || token.isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(_tr('تعذر الحصول على رمز Firebase. تحقق من اتصال الإنترنت.','Impossible d’obtenir le jeton Firebase. Vérifiez la connexion Internet.','Could not get Firebase token. Check your internet connection.'))),
+            );
+            return;
+          }
+          await Clipboard.setData(ClipboardData(text: token));
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_tr('تم نسخ رمز FCM. افتح Firebase Console لإرسال رسالة اختبار.','Jeton FCM copié. Ouvrez Firebase Console pour envoyer un test.','FCM token copied. Open Firebase Console to send a test.'))),
+          );
+        },
+        icon: const Icon(Icons.content_copy),
+        label: Text(_tr('نسخ رمز FCM لاختبار Firebase','Copier le jeton FCM pour tester Firebase','Copy FCM token for Firebase test')),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: neon,
+          side: const BorderSide(color: neon),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    )),
+    panel(SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
         onPressed: PushNotificationService.showTestNotification,
         icon: const Icon(Icons.notifications_active),
         label: Text(_tr('إرسال إشعار تجريبي للهاتف','Envoyer une notification test','Send a test notification')),
