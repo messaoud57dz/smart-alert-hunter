@@ -127,7 +127,6 @@ class _ScannerPageState extends State<ScannerPage> {
         maxPrice = (data['maxPrice'] as num?)?.toDouble();
         maxVolume = (data['maxVolume'] as num?)?.toDouble();
         analysisMode = data['analysisMode'] as String? ?? analysisMode;
-        require4hOb = data['require4hOb'] as bool? ?? require4hOb;
         proximityPercent = (data['proximityPercent'] as num?)?.toDouble();
         proximityTarget = data['proximityTarget'] as String? ?? proximityTarget;
       });
@@ -154,7 +153,6 @@ class _ScannerPageState extends State<ScannerPage> {
         'maxPrice': maxPrice,
         'maxVolume': maxVolume,
         'analysisMode': analysisMode,
-        'require4hOb': require4hOb,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
       }));
@@ -166,7 +164,7 @@ class _ScannerPageState extends State<ScannerPage> {
   bool analyzing = false;
   bool hasAnalysisRun = false;
   int selectedTab = 0;
-  String resultFilter = 'all';
+  String resultFilter = '1d';
   List<Coin> get filteredCoins {
     final values = displayedCoins;
     if (resultFilter == '1d') return values.where((c) => isValidZone(obZones1D[c.symbol])).toList();
@@ -182,9 +180,8 @@ class _ScannerPageState extends State<ScannerPage> {
   double? maxPrice = 1.0;
   double? maxVolume = 5000000;
   String analysisMode = 'both'; // both, 1d, 4h
-  bool require4hOb = false;
   double? proximityPercent = 5.0;
-  String proximityTarget = '1d'; // 1d, 4h
+  String proximityTarget = '1d'; // 1d, 4h, both
   bool showAllPairs = false;
 
   Future<void> runFullScan() async { final ok = await scan(); if (!ok || !mounted || coins.isEmpty) return; await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); }
@@ -239,12 +236,17 @@ class _ScannerPageState extends State<ScannerPage> {
       if (analysisMode == '1d' && !daily) return false;
       if (analysisMode == '4h' && !fourHour) return false;
       if (analysisMode == 'both' && !daily && !fourHour) return false;
-      if (require4hOb && !fourHour) return false;
       if (proximityPercent != null) {
-        final target = proximityTarget == '1d'
-            ? obZones1D[coin.symbol]
-            : obZones4H[coin.symbol];
-        if (!isValidZone(target) || target!.distance > proximityPercent!) return false;
+        final nearDaily = isValidZone(obZones1D[coin.symbol]) &&
+            obZones1D[coin.symbol]!.distance <= proximityPercent!;
+        final nearFourHour = isValidZone(obZones4H[coin.symbol]) &&
+            obZones4H[coin.symbol]!.distance <= proximityPercent!;
+        final isNearTarget = proximityTarget == '1d'
+            ? nearDaily
+            : proximityTarget == '4h'
+                ? nearFourHour
+                : nearDaily || nearFourHour;
+        if (!isNearTarget) return false;
       }
       return true;
     }).toList();
@@ -261,6 +263,11 @@ class _ScannerPageState extends State<ScannerPage> {
 
     return result;
   }
+
+  int get coinsWithBothZones => coins.where((coin) =>
+      analyzedSymbols.contains(coin.symbol) &&
+      isValidZone(obZones1D[coin.symbol]) &&
+      isValidZone(obZones4H[coin.symbol])).length;
 
   // =====================================================
   // فحص السوق - الشروط الأصلية دون تغيير
@@ -713,8 +720,8 @@ class _ScannerPageState extends State<ScannerPage> {
   String _conditionsSummary() {
     final pairs = pairMode == 'all' ? 'جميع الأزواج' : pairMode == 'custom' ? customSymbol : 'أزواج USDT';
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
-    final target = proximityTarget == '1d' ? 'OB يومي' : 'OB 4H';
-    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  ${require4hOb ? 'يشترط OB 4H' : 'OB 4H اختياري'}  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
+    final target = proximityTarget == '1d' ? 'OB يومي 1D' : proximityTarget == '4h' ? 'OB أربع ساعات 4H' : 'إحدى المنطقتين 1D أو 4H';
+    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
   }
 
   Future<void> _copy(String value) async {
@@ -727,7 +734,7 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget _copyField(String label, String value, {Color color = Colors.white, double fontSize = 15}) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
     decoration: BoxDecoration(
-      color: const Color(0xFF001A0A),
+      color: Colors.transparent,
       border: Border.all(color: color.withOpacity(.85)),
       borderRadius: BorderRadius.circular(11),
     ),
@@ -871,27 +878,24 @@ class _ScannerPageState extends State<ScannerPage> {
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
-                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; require4hOb=false; }),
+                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; }),
                 choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
                 const Padding(padding: EdgeInsets.only(top: 6), child: Text('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.', style: TextStyle(color: Colors.white70, fontSize: 12))),
               ]), Icons.show_chart),
-              section('5. وجود منطقة OB على 4H', Column(children: [
-                choice('يشترط وجود OB صالح على 4H', true, require4hOb, (v) => require4hOb=v),
-                choice('بدون شرط وجود OB على 4H', false, require4hOb, (v) => require4hOb=v),
-              ]), Icons.check_circle),
-              section('6. مسافة الاقتراب من المنطقة', Column(children: [
+              section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
                   choice(p == null ? 'بدون شرط اقتراب' : 'مسافة ${p.toStringAsFixed(0)}% أو أقل', p, proximityPercent, (v) => proximityPercent=v),
                 TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'تحديد مسافة مخصصة (%)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
               ]), Icons.radar),
-              section('7. منطقة الاقتراب', Column(children: [
+              section('6. منطقة الاقتراب', Column(children: [
                 choice('منطقة OB اليومية (1D)', '1d', proximityTarget, (v) => proximityTarget=v),
                 choice('منطقة OB أربع ساعات (4H)', '4h', proximityTarget, (v) => proximityTarget=v),
+                choice('المنطقتان معاً (1D + 4H)', 'both', proximityTarget, (v) => proximityTarget=v),
               ]), Icons.place),
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; require4hOb=false; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: const Text('إعادة تعيين'),
                 style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
               )),
@@ -959,7 +963,7 @@ class _ScannerPageState extends State<ScannerPage> {
       _metric(coins.length.toString(), 'زوج مفحوص', Icons.bar_chart),
       _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
       _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
-      _metric(displayedCoins.length.toString(), 'عملة مطابقة', Icons.check_circle),
+      _metric(coinsWithBothZones.toString(), 'OB على الفريمين', Icons.check_circle),
     ]),
     panel(Row(children: [
       const Icon(Icons.access_time, color: neon),
@@ -995,38 +999,54 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget resultsView() => Column(children: [
-    panel(Column(children: [
-      const Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-      const SizedBox(height: 5),
-      Row(children: [
-        _metric(coins.length.toString(), 'عدد الأزواج', Icons.currency_exchange),
-        _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
-        _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
-        _metric(displayedCoins.length.toString(), 'العملات الصالحة', Icons.check_circle),
+    Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 10, 2),
+      child: Row(children: [
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+          padding: EdgeInsets.zero,
+          onPressed: () => setState(() => selectedTab = 0),
+          icon: const Icon(Icons.arrow_back, color: neon, size: 22),
+          tooltip: 'العودة إلى الرئيسية',
+        ),
+        const SizedBox(width: 5),
+        const Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+        const Spacer(),
+        if (loading || analyzing)
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
       ]),
-    ])),
-    Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: double.infinity, child: ElevatedButton.icon(
-      onPressed: loading || analyzing ? null : runFullScan,
-      icon: const Icon(Icons.search),
-      label: const Text('فحص السوق وتحليل المناطق'),
-      style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
-    ))),
-    SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-      for (final f in [('all','جميع النتائج'),('1d','OB يومي 1D'),('4h','OB أربع ساعات 4H'),('both','الفريمين معاً')])
-        Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: ChoiceChip(
-          label: Text(f.$2), selected: resultFilter == f.$1, selectedColor: neon,
-          backgroundColor: const Color(0xFF042511),
-          labelStyle: TextStyle(color: resultFilter == f.$1 ? Colors.black : Colors.white),
-          onSelected: (_) => setState(() => resultFilter=f.$1),
-        )),
-    ])),
-    Expanded(child: filteredCoins.isEmpty
-      ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70)))
-      : ListView.builder(itemCount: filteredCoins.length, itemBuilder: (context, index) => _coinCard(filteredCoins[index], index))),
-    Container(
-      width: double.infinity, margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: const Color(0xFFBFF4D0), borderRadius: BorderRadius.circular(20), border: Border.all(color: neon)),
-      child: const Text('بتوفيق ان شاء الله', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold)),
+    ),
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final f in [('1d','OB يومي 1D'),('4h','OB أربع ساعات 4H'),('both','الفريمين معاً')])
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 5),
+              child: ChoiceChip(
+                label: Text(f.$2),
+                selected: resultFilter == f.$1,
+                selectedColor: neon,
+                backgroundColor: const Color(0xFF042511),
+                labelStyle: TextStyle(color: resultFilter == f.$1 ? Colors.black : Colors.white),
+                onSelected: (_) => setState(() => resultFilter = f.$1),
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+        ]),
+      ),
+    ),
+    Expanded(
+      child: filteredCoins.isEmpty
+          ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70)))
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 4),
+              itemCount: filteredCoins.length,
+              itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
+            ),
     ),
   ]);
 
@@ -1083,9 +1103,9 @@ class _ScannerPageState extends State<ScannerPage> {
     ];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       backgroundColor: const Color(0xFF001006),
-      appBar: AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: const Color(0xFF00220D), foregroundColor: Colors.white),
+      appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: const Color(0xFF00220D), foregroundColor: Colors.white),
       body: IndexedStack(index: selectedTab, children: pages),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: selectedTab == 2 ? null : NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (value) => setState(() => selectedTab=value),
         destinations: const [
