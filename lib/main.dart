@@ -4,10 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'notification_service.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
-void main() => runApp(const SmartAlertApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await PushNotificationService.initialize();
+  runApp(const SmartAlertApp());
+}
 
 class SmartAlertApp extends StatelessWidget {
   const SmartAlertApp({super.key});
@@ -131,6 +136,19 @@ class _ScannerPageState extends State<ScannerPage> {
     super.initState();
     _restoreSavedScan();
     _restorePreferences();
+    openAlertsFromNotification.addListener(_handleNotificationNavigation);
+  }
+
+  void _handleNotificationNavigation() {
+    if (!mounted || openAlertsFromNotification.value != 3) return;
+    setState(() => selectedTab = 3);
+    openAlertsFromNotification.value = null;
+  }
+
+  @override
+  void dispose() {
+    openAlertsFromNotification.removeListener(_handleNotificationNavigation);
+    super.dispose();
   }
 
   Future<void> _restorePreferences() async {
