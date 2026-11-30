@@ -33,7 +33,7 @@ jobs:
           cache: true
 
       - name: Prepare Android project
-        run: flutter create --platforms=android .
+        run: flutter create --org com.messaoud57dz --project-name smartalerthunter --platforms=android .
 
       - name: Add Internet permission
         run: |
