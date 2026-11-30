@@ -1337,14 +1337,18 @@ class _ScannerPageState extends State<ScannerPage> {
     return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
       backgroundColor: pageBackground,
       appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
-      body: Stack(children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(painter: _TradingBackdropPainter(darkMode)),
+      body: SafeArea(
+        top: selectedTab == 0,
+        bottom: false,
+        child: Stack(children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _TradingBackdropPainter(darkMode)),
+            ),
           ),
-        ),
-        IndexedStack(index: selectedTab, children: pages),
-      ]),
+          IndexedStack(index: selectedTab, children: pages),
+        ]),
+      ),
       bottomNavigationBar: selectedTab == 2 ? null : NavigationBar(
         selectedIndex: selectedTab == 3 ? 1 : selectedTab == 4 ? 2 : selectedTab == 5 ? 3 : 0,
         onDestinationSelected: (value) {
