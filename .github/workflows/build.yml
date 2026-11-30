@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/home-dashboard-redesign
+      - feature/settings-home-results-refresh
 permissions:
   contents: read
 
