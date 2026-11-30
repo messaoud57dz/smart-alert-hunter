@@ -136,9 +136,13 @@ class _ScannerPageState extends State<ScannerPage> {
   @override
   void initState() {
     super.initState();
-    _restoreSavedScan();
-    _restorePreferences();
+    _restoreInitialData();
     openAlertsFromNotification.addListener(_handleNotificationNavigation);
+  }
+
+  Future<void> _restoreInitialData() async {
+    await _restoreSavedScan();
+    await _restorePreferences();
   }
 
   void _handleNotificationNavigation() {
