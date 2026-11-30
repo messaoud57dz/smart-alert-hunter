@@ -714,7 +714,7 @@ class _ScannerPageState extends State<ScannerPage> {
     final pairs = pairMode == 'all' ? 'جميع الأزواج' : pairMode == 'custom' ? customSymbol : 'أزواج USDT';
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
     final target = proximityTarget == '1d' ? 'OB يومي' : 'OB 4H';
-    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
+    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  ${require4hOb ? 'يشترط OB 4H' : 'OB 4H اختياري'}  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
   }
 
   Future<void> _copy(String value) async {
@@ -1005,11 +1005,12 @@ class _ScannerPageState extends State<ScannerPage> {
         _metric(displayedCoins.length.toString(), 'العملات الصالحة', Icons.check_circle),
       ]),
     ])),
-    panel(Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Icon(Icons.search, color: neon),
-      const SizedBox(width: 6),
-      const Text('فحص السوق وتحليل المناطق', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-    ])),
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SizedBox(width: double.infinity, child: ElevatedButton.icon(
+      onPressed: loading || analyzing ? null : runFullScan,
+      icon: const Icon(Icons.search),
+      label: const Text('فحص السوق وتحليل المناطق'),
+      style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+    ))),
     SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
       for (final f in [('all','جميع النتائج'),('1d','OB يومي 1D'),('4h','OB أربع ساعات 4H'),('both','الفريمين معاً')])
         Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: ChoiceChip(
