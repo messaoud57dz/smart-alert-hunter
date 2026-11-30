@@ -94,7 +94,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
   DateTime? lastScanAt;
   static const Color neon = Color(0xFF39FF14);
-  Future<void> runFullScan() async { await scan(); if (mounted && coins.isNotEmpty) { await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); } }
+  Future<void> runFullScan() async { final ok = await scan(); if (!ok || !mounted || coins.isEmpty) return; await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); }
 
   String status = 'اضغط على تحديث لجلب أزواج Binance Spot';
 
@@ -165,15 +165,8 @@ class _ScannerPageState extends State<ScannerPage> {
   // فحص السوق - الشروط الأصلية دون تغيير
   // =====================================================
 
-  Future<void> scan() async {
-    setState(() {
-      loading = true;
-      hasAnalysisRun = false;
-      obZones1D.clear();
-      obZones4H.clear();
-      analyzedSymbols.clear();
-      status = 'جارٍ الاتصال بـ Binance...';
-    });
+  Future<bool> scan() async {
+    setState(() { loading = true; status = 'جارٍ الاتصال بـ Binance...'; });
 
     try {
       final response = await http.get(
@@ -223,19 +216,23 @@ class _ScannerPageState extends State<ScannerPage> {
         (a, b) => b.volume.compareTo(a.volume),
       );
 
-      if (!mounted) return;
+      if (!mounted) return false;
 
       setState(() {
+        hasAnalysisRun = false;
+        obZones1D.clear();
+        obZones4H.clear();
+        analyzedSymbols.clear();
         coins = found;
         status =
             'تم الفحص: ${found.length} زوجاً يطابق شروط السعر والسيولة';
       });
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
 
-      setState(() {
-        status = 'تعذر الفحص: $e';
-      });
+      setState(() { status = 'تعذر الفحص: $e'; });
+      return false;
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -644,15 +641,51 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(Text(message, style: const TextStyle(color: Colors.white70))),
   ]);
 
+  Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
+    panel(const Text('التنبيهات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21))),
+    if (!hasAnalysisRun || displayedCoins.isEmpty)
+      panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
+    else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
+      const Icon(Icons.notifications_active, color: Colors.amber),
+      const SizedBox(width: 8),
+      Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: const TextStyle(color: Colors.white))),
+    ]))),
+    panel(const Text('هذه تنبيهات ناتجة عن آخر فحص فقط؛ لا توجد مراقبة مستمرة في الخلفية.', style: TextStyle(color: Colors.amber))),
+  ]);
+
+  Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
+    panel(const Text('التقارير', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(Row(children: [
+      Expanded(child: _reportMetric('الأزواج المفحوصة', coins.length.toString())),
+      Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
+      Expanded(child: _reportMetric('OB 4H', obZones4H.values.where(isValidZone).length.toString())),
+    ])),
+    panel(_reportMetric('العملات ذات مناطق صالحة', displayedCoins.length.toString())),
+    panel(Text('آخر فحص: ' + (lastScanAt?.toString() ?? 'لا يوجد سجل بعد'), style: const TextStyle(color: Colors.white70))),
+    if (displayedCoins.isNotEmpty) ...displayedCoins.take(10).map((c) => panel(Text(c.symbol + '  |  ' + c.price.toString() + '  |  ' + c.volume.toStringAsFixed(0) + ' USDT', style: const TextStyle(color: Colors.white)))),
+  ]);
+
+  Widget _reportMetric(String title, String value) => Column(children: [
+    Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+    Text(title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+  ]);
+
+  Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
+    panel(const Text('الإعدادات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(const ListTile(leading: Icon(Icons.language, color: neon), title: Text('لغة التطبيق', style: TextStyle(color: Colors.white)), subtitle: Text('العربية', style: TextStyle(color: Colors.white70)))),
+    panel(const ListTile(leading: Icon(Icons.sync, color: neon), title: Text('مصدر بيانات السوق', style: TextStyle(color: Colors.white)), subtitle: Text('Binance Spot API', style: TextStyle(color: Colors.white70)))),
+    panel(const ListTile(leading: Icon(Icons.info_outline, color: neon), title: Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white)), subtitle: Text('نسخة تجريبية — لا تنفذ صفقات ولا تضمن الأرباح', style: TextStyle(color: Colors.white70)))),
+  ]);
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       homeView(),
       conditionsView(),
       resultsView(),
-      infoView('التنبيهات', Icons.notifications, 'ستظهر هنا تنبيهات اقتراب السعر من مناطق OB.'),
-      infoView('التقارير', Icons.bar_chart, 'إجمالي الأزواج المفحوصة: ' + coins.length.toString()),
-      infoView('الإعدادات', Icons.settings, 'لغة التطبيق: العربية\nالإصدار: Smart Alert Hunter V2'),
+      alertsView(),
+      reportsView(),
+      settingsView(),
     ];
     return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
       backgroundColor: const Color(0xFF001006),
