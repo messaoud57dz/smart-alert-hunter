@@ -164,7 +164,7 @@ class _ScannerPageState extends State<ScannerPage> {
   bool analyzing = false;
   int analyzedProgress = 0;
   int analysisTotal = 0;
-  double get analysisProgress => analysisTotal == 0 ? 0 : (analyzedProgress / analysisTotal).clamp(0.0, 1.0);
+  double get analysisProgress => analysisTotal == 0 ? 0.0 : (analyzedProgress / analysisTotal).clamp(0.0, 1.0).toDouble();
   bool hasAnalysisRun = false;
   int selectedTab = 0;
   String resultFilter = '1d';
