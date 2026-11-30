@@ -1,0 +1,334 @@
+"""Scheduled Firebase/FCM monitor for Smart Alert Hunter V2.
+
+The ICT Bullish OB calculation below is a direct Python port of
+lib/main.dart::_ScanPageState.findBullishOb. Keep the Dart and Python
+implementations in sync when that algorithm is intentionally changed.
+"""
+
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+import firebase_admin
+from firebase_admin import credentials, firestore, messaging
+
+BINANCE = "https://api.binance.com"
+SWING_LOOKBACK = 10
+CANDLE_LIMIT = 1000
+HTTP_TIMEOUT = 20
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def api_get(path, params=None):
+    query = urllib.parse.urlencode(params or {})
+    url = BINANCE + path + (("?" + query) if query else "")
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "SmartAlertHunterV2/2.0"}
+    )
+    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def find_bullish_ob(candles, current_price):
+    """Port of the V2 ICT algorithm; returns None when price is at/below OB top."""
+    if len(candles) < SWING_LOOKBACK + 5:
+        return None
+
+    os_state = 0
+    swing_top = None
+    swing_top_index = None
+    swing_top_crossed = False
+    bullish_obs = []
+
+    for i, candle in enumerate(candles):
+        if i >= SWING_LOOKBACK:
+            pivot_index = i - SWING_LOOKBACK
+            window_start = i - SWING_LOOKBACK + 1
+            upper = candles[window_start]["high"]
+            lower = candles[window_start]["low"]
+
+            for j in range(window_start + 1, i + 1):
+                upper = max(upper, candles[j]["high"])
+                lower = min(lower, candles[j]["low"])
+
+            new_os = os_state
+            if candles[pivot_index]["high"] > upper:
+                new_os = 0
+            elif candles[pivot_index]["low"] < lower:
+                new_os = 1
+
+            if new_os == 0 and os_state != 0:
+                swing_top = candles[pivot_index]["high"]
+                swing_top_index = pivot_index
+                swing_top_crossed = False
+
+            os_state = new_os
+
+        if (swing_top is not None and swing_top_index is not None
+                and not swing_top_crossed and candle["close"] > swing_top):
+            swing_top_crossed = True
+            previous_index = i - 1
+            minimum_body = min(
+                candles[previous_index]["open"], candles[previous_index]["close"]
+            )
+            maximum_body = max(
+                candles[previous_index]["open"], candles[previous_index]["close"]
+            )
+
+            for j in range(previous_index, swing_top_index, -1):
+                body_low = min(candles[j]["open"], candles[j]["close"])
+                body_high = max(candles[j]["open"], candles[j]["close"])
+                if body_low <= minimum_body:
+                    minimum_body = body_low
+                    maximum_body = body_high
+
+            bullish_obs.insert(0, {
+                "top": maximum_body,
+                "bottom": minimum_body,
+                "breaker": False,
+            })
+
+        for j in range(len(bullish_obs) - 1, -1, -1):
+            element = bullish_obs[j]
+            if not element["breaker"]:
+                body_low = min(candle["close"], candle["open"])
+                if body_low < element["bottom"]:
+                    element["breaker"] = True
+            elif candle["close"] > element["top"]:
+                bullish_obs.pop(j)
+
+    if not bullish_obs:
+        return None
+
+    latest = bullish_obs[0]
+    if current_price <= latest["top"]:
+        return None
+
+    distance = ((current_price - latest["top"]) / current_price) * 100.0
+    return {
+        "low": latest["bottom"],
+        "high": latest["top"],
+        "distance": distance,
+        "breaker": latest["breaker"],
+    }
+
+
+def parse_klines(rows):
+    # Binance kline columns: open time, open, high, low, close, ...
+    return [{
+        "open": float(row[1]),
+        "high": float(row[2]),
+        "low": float(row[3]),
+        "close": float(row[4]),
+    } for row in rows]
+
+
+def initialize_firebase():
+    raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON")
+    if not raw:
+        raise RuntimeError(
+            "Missing FIREBASE_SERVICE_ACCOUNT_JSON GitHub Actions secret."
+        )
+    service_account = json.loads(raw)
+    if not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.Certificate(service_account))
+    return firestore.client()
+
+
+def load_market_snapshot():
+    tickers = api_get("/api/v3/ticker/24hr")
+    return {
+        row["symbol"]: {
+            "price": float(row.get("lastPrice") or 0),
+            "volume": float(row.get("quoteVolume") or 0),
+        }
+        for row in tickers if str(row.get("symbol", "")).endswith("USDT")
+    }
+
+
+def should_scan_symbol(symbol, market, filters):
+    if not symbol.endswith("USDT") or symbol not in market:
+        return False
+    row = market[symbol]
+    price = row["price"]
+    if price <= 0:
+        return False
+
+    pair_mode = filters.get("pairMode", "usdt")
+    custom_symbol = str(filters.get("customSymbol", "")).strip().upper()
+    if pair_mode == "custom" and symbol.upper() != custom_symbol:
+        return False
+
+    max_price = filters.get("maxPrice", 1.0)
+    max_volume = filters.get("maxVolume", 5000000)
+    if max_price is not None and price > float(max_price):
+        return False
+    # Mirrors the current V2 Dart scan() comparison (volume <= maxVolume).
+    if max_volume is not None and row["volume"] > float(max_volume):
+        return False
+    return True
+
+
+def scan_symbol(symbol, market, filters):
+    price = market[symbol]["price"]
+    analysis_mode = filters.get("analysisMode", "both")
+    intervals = []
+    if analysis_mode in ("both", "1d"):
+        intervals.append(("1d", "1d"))
+    if analysis_mode in ("both", "4h"):
+        intervals.append(("4h", "4h"))
+
+    zones = {}
+    for key, interval in intervals:
+        rows = api_get("/api/v3/klines", {
+            "symbol": symbol, "interval": interval, "limit": str(CANDLE_LIMIT)
+        })
+        # Exclude the currently forming candle, as in the V2 scan.
+        candles = parse_klines(rows[:-1])
+        zone = find_bullish_ob(candles, price)
+        if zone and not zone["breaker"]:
+            zones[key] = zone
+
+    target = filters.get("proximityTarget", "1d")
+    threshold = filters.get("proximityPercent", 5.0)
+    if threshold is None:
+        return None
+
+    selected = []
+    if target in ("1d", "both") and "1d" in zones:
+        selected.append(("1d", zones["1d"]))
+    if target in ("4h", "both") and "4h" in zones:
+        selected.append(("4h", zones["4h"]))
+    if not selected:
+        return None
+
+    # "both" follows the app's description: either selected zone can qualify.
+    qualifying = [(tf, zone) for tf, zone in selected
+                  if zone["distance"] <= float(threshold)]
+    if not qualifying:
+        return None
+    tf, zone = min(qualifying, key=lambda item: item[1]["distance"])
+    return {
+        "timeframe": tf,
+        "price": price,
+        "zoneLow": zone["low"],
+        "zoneHigh": zone["high"],
+        "distancePercent": zone["distance"],
+    }
+
+
+def state_id(symbol, timeframe):
+    return hashlib.sha256(f"{symbol}:{timeframe}".encode()).hexdigest()[:40]
+
+
+def send_user_alerts(db, user_ref, symbols, market, filters):
+    devices = list(user_ref.collection("devices").where("active", "==", True).stream())
+    tokens = [d.to_dict().get("fcmToken") for d in devices
+              if d.to_dict().get("fcmToken")]
+    if not tokens:
+        return 0
+
+    sent = 0
+    for symbol in sorted(set(symbols)):
+        if not should_scan_symbol(symbol, market, filters):
+            continue
+        try:
+            result = scan_symbol(symbol, market, filters)
+            if not result:
+                continue
+
+            sid = state_id(symbol, result["timeframe"])
+            state_ref = user_ref.collection("alert_states").document(sid)
+            previous = state_ref.get()
+            previous_data = previous.to_dict() or {}
+            zone_key = f'{result["zoneLow"]:.12g}:{result["zoneHigh"]:.12g}'
+            already_sent = (
+                previous_data.get("zoneKey") == zone_key
+                and previous_data.get("notified") is True
+            )
+            if already_sent:
+                continue
+
+            title = f"Smart Alert Hunter — {symbol}"
+            body = (
+                f'اقترب السعر من منطقة ICT Bullish OB على {result["timeframe"].upper()} '
+                f'بمسافة {result["distancePercent"]:.2f}% '
+                f'(السعر: {result["price"]:.8g}).'
+            )
+            message = messaging.Message(
+                notification=messaging.Notification(title=title, body=body),
+                data={
+                    "screen": "alerts",
+                    "symbol": symbol,
+                    "timeframe": result["timeframe"],
+                    "zoneLow": str(result["zoneLow"]),
+                    "zoneHigh": str(result["zoneHigh"]),
+                    "distancePercent": str(result["distancePercent"]),
+                },
+                android=messaging.AndroidConfig(
+                    priority="high",
+                    notification=messaging.AndroidNotification(
+                        channel_id="smart_alert_hunter_alerts"
+                    ),
+                ),
+            )
+            response = messaging.send_each_for_multicast(
+                messaging.MulticastMessage(
+                    tokens=tokens,
+                    notification=message.notification,
+                    data=message.data,
+                    android=message.android,
+                )
+            )
+            sent += response.success_count
+            state_ref.set({
+                "symbol": symbol,
+                "timeframe": result["timeframe"],
+                "zoneKey": zone_key,
+                "notified": response.success_count > 0,
+                "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                "lastSentAt": firestore.SERVER_TIMESTAMP if response.success_count else None,
+            }, merge=True)
+            log(f"{symbol} {result['timeframe']}: {response.success_count} push sent")
+        except Exception as error:
+            log(f"Skipped {symbol}: {error}")
+        time.sleep(0.15)
+    return sent
+
+
+def main():
+    db = initialize_firebase()
+    market = load_market_snapshot()
+    users = db.collection("users").where(
+        "continuousObMonitoringEnabled", "==", True
+    ).stream()
+
+    total_users = 0
+    total_sent = 0
+    for user_doc in users:
+        data = user_doc.to_dict() or {}
+        symbols = data.get("enabledAlertSymbols") or []
+        if not symbols:
+            continue
+        total_users += 1
+        filters = data.get("filters") or {}
+        total_sent += send_user_alerts(
+            db, user_doc.reference, symbols, market, filters
+        )
+
+    log(f"Monitor finished: {total_users} active users, {total_sent} push notifications sent.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        log(f"Monitor failed: {error}")
+        sys.exit(1)
