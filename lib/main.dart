@@ -846,24 +846,59 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
   );
 
+  String _compactTradingVolume(double value) {
+    String compact(double number) =>
+        number.toStringAsFixed(2).replaceFirst(RegExp(r'\\.?0+$'), '');
+    if (value >= 1000000) return '${compact(value / 1000000)}M USDT';
+    if (value >= 1000) return '${compact(value / 1000)}K USDT';
+    return '${value.toStringAsFixed(0)} USDT';
+  }
+
+  Widget _zonePriceField(String label, double value, Color tint) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    decoration: BoxDecoration(
+      color: Colors.transparent,
+      border: Border.all(color: tint.withOpacity(.8)),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: tint.withOpacity(.8), fontSize: 8)),
+        Text(value.toString(), textDirection: TextDirection.ltr,
+          style: TextStyle(color: tint, fontSize: 10, fontWeight: FontWeight.bold)),
+      ])),
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+        padding: EdgeInsets.zero,
+        onPressed: () => _copy(value.toString()),
+        icon: Icon(Icons.copy, color: tint, size: 13),
+      ),
+    ]),
+  );
+
   Widget _zoneCard(String timeframe, ObZone? zone, Color tint) {
     if (!isValidZone(zone)) return const SizedBox.shrink();
     final z = zone!;
     return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.all(8),
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('ICT Bullish OB $timeframe', style: TextStyle(color: tint, fontWeight: FontWeight.bold)),
-        Wrap(spacing: 5, runSpacing: 5, children: [
-          _copyField('السعر العلوي', z.high.toString(), color: tint, fontSize: 12),
-          _copyField('السعر السفلي', z.low.toString(), color: tint, fontSize: 12),
+        Text('ICT Bullish OB $timeframe',
+          style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 11)),
+        Wrap(spacing: 4, runSpacing: 3, children: [
+          _zonePriceField('السعر العلوي', z.high, tint),
+          _zonePriceField('السعر السفلي', z.low, tint),
         ]),
-        Align(alignment: Alignment.centerLeft, child: Text('المسافة: \u200E${z.distance.toStringAsFixed(2)}%', textDirection: TextDirection.rtl, style: TextStyle(color: tint, fontWeight: FontWeight.bold))),
+        Align(alignment: Alignment.centerLeft,
+          child: Text('المسافة: ‎${z.distance.toStringAsFixed(2)}%',
+            textDirection: TextDirection.rtl,
+            style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 10))),
       ]),
     );
   }
@@ -873,13 +908,13 @@ class _ScannerPageState extends State<ScannerPage> {
     final four = obZones4H[coin.symbol];
     final selectedDistance = _distanceForFilter(coin);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
         gradient: const LinearGradient(colors: [Color(0xFFE9FFE9), Color(0xFFC9F6D2)]),
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: neon, width: 1.5),
-        boxShadow: [BoxShadow(color: neon.withOpacity(.17), blurRadius: 8)],
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: neon, width: 1.4),
+        boxShadow: [BoxShadow(color: neon.withOpacity(.15), blurRadius: 6)],
       ),
       child: Column(children: [
         Row(children: [
@@ -889,17 +924,18 @@ class _ScannerPageState extends State<ScannerPage> {
           const SizedBox(width: 6),
           _copyField('السعر الحالي', coin.price.toString(), color: const Color(0xFF075A20), fontSize: 13),
         ]),
-        const SizedBox(height: 7),
+        const SizedBox(height: 4),
         Row(children: [
-          const Icon(Icons.bar_chart, color: Color(0xFF078B38), size: 20),
-          const SizedBox(width: 4),
-          Expanded(child: Text('حجم 24 ساعة: ${coin.volume.toStringAsFixed(0)} USDT', style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.w600, fontSize: 12))),
+          const Icon(Icons.bar_chart, color: Color(0xFF078B38), size: 17),
+          const SizedBox(width: 3),
+          Expanded(child: Text('حجم 24 ساعة: ${_compactTradingVolume(coin.volume)}',
+            style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.w600, fontSize: 11))),
           Text(
             selectedDistance == null
                 ? 'لا توجد منطقة'
-                : '${resultFilter == '1d' ? 'مسافة 1D' : resultFilter == '4h' ? 'مسافة 4H' : resultFilter == 'both' ? 'متوسط مسافة الفريمين' : 'أقرب منطقة'}: \u200E${selectedDistance.toStringAsFixed(2)}%',
+                : '${resultFilter == '1d' ? 'مسافة 1D' : resultFilter == '4h' ? 'مسافة 4H' : resultFilter == 'both' ? 'متوسط مسافة الفريمين' : 'أقرب منطقة'}: ‎${selectedDistance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold, fontSize: 11),
+            style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold, fontSize: 10),
           ),
         ]),
         _zoneCard('1D', daily, const Color(0xFF0754B8)),
@@ -907,7 +943,6 @@ class _ScannerPageState extends State<ScannerPage> {
       ]),
     );
   }
-
   void _openConditions() {
     final customPriceController = TextEditingController(text: maxPrice?.toString() ?? '');
     final customVolumeController = TextEditingController(text: maxVolume?.toStringAsFixed(0) ?? '');
@@ -1102,7 +1137,7 @@ class _ScannerPageState extends State<ScannerPage> {
       child: filteredCoins.isEmpty
           ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: TextStyle(color: secondaryText)))
           : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 20),
               itemCount: filteredCoins.length,
               itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
             ),
