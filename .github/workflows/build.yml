@@ -35,6 +35,11 @@ jobs:
       - name: Prepare Android project
         run: flutter create --org com.messaoud57dz --project-name smartalerthunter --platforms=android .
 
+      - name: Enable Android core library desugaring
+        run: |
+          sed -i '/compileOptions {/a\\        isCoreLibraryDesugaringEnabled = true' android/app/build.gradle.kts
+          sed -i '/dependencies {/a\\    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' android/app/build.gradle.kts
+
       - name: Configure Firebase for Android
         run: |
           mkdir -p android/app
