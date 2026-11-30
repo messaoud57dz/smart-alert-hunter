@@ -945,90 +945,107 @@ class _ScannerPageState extends State<ScannerPage> {
     ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); });
   }
 
-  Widget homeView() => ListView(padding: const EdgeInsets.all(8), children: [
+  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(8, 6, 8, 14), children: [
     panel(Row(children: [
-      const Icon(Icons.track_changes, color: neon, size: 38),
+      const Icon(Icons.track_changes, color: neon, size: 36),
       const SizedBox(width: 8),
       const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
-        Text('Find the Best Opportunities', style: TextStyle(color: Colors.white70, fontSize: 11)),
+        Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 19)),
+        Text('Find the Best Opportunities', style: TextStyle(color: Colors.white70, fontSize: 10)),
       ])),
       IconButton(onPressed: () => setState(() => selectedTab=3), icon: const Icon(Icons.notifications_active, color: neon)),
       IconButton(onPressed: () => setState(() => selectedTab=5), icon: const Icon(Icons.settings, color: neon)),
     ])),
     panel(Container(
-      width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(15),
-        gradient: const LinearGradient(colors: [Color(0xFF003817), Color(0xFF001508)]),
+        borderRadius: BorderRadius.circular(17),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF064B24), Color(0xFF00170A), Color(0xFF00331A)]),
+        border: Border.all(color: neon.withOpacity(.85), width: 1.2),
       ),
-      child: const Column(children: [
-        Text('اكتشف العملات الواعدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 23)),
-        Text('بأدق المعايير وأسرع التنبيهات', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold, fontSize: 16)),
+      child: Column(children: [
+        const Text('اكتشف العملات الواعدة', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 23)),
+        const SizedBox(height: 3),
+        const Text('بأدق المعايير وتحليل مناطق الطلب', textAlign: TextAlign.center, style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold, fontSize: 14)),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          decoration: BoxDecoration(color: const Color(0xFF063E1D), borderRadius: BorderRadius.circular(24), border: Border.all(color: neon)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(loading || analyzing ? Icons.radar : Icons.check_circle, color: neon, size: 19),
+            const SizedBox(width: 7),
+            Text(loading ? 'جارٍ جلب أزواج Binance...' : analyzing ? 'جارٍ تحليل مناطق OB...' : 'جاهز للفحص', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ]),
+        ),
       ]),
     )),
-    panel(Column(children: [
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Icon(Icons.verified, color: neon),
-        const SizedBox(width: 6),
-        const Text('ملخص شروط الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-        const Spacer(),
-        IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: neon)),
-      ]),
-      Text(_conditionsSummary(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, height: 1.5)),
-    ])),
     Row(children: [
-      Expanded(child: ElevatedButton.icon(
-        onPressed: _openConditions,
-        icon: const Icon(Icons.settings),
-        label: const Text('شروط الفحص'),
-        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0754C8), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
-      )),
-      const SizedBox(width: 8),
-      Expanded(child: ElevatedButton.icon(
-        onPressed: loading || analyzing ? null : runFullScan,
-        icon: const Icon(Icons.search),
-        label: const Text('بدء فحص السوق'),
-        style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 17)),
-      )),
+      _metric(coins.length.toString(), 'زوج تم فحصه', Icons.bar_chart),
+      _metric(displayedCoins.length.toString(), 'فرصة مميزة', Icons.verified),
+      _metric(obZones1D.values.where(isValidZone).length.toString(), 'منطقة OB 1D', Icons.calendar_month),
+      _metric(obZones4H.values.where(isValidZone).length.toString(), 'منطقة OB 4H', Icons.analytics),
     ]),
-    Row(children: [
-      _metric(coins.length.toString(), 'زوج مفحوص', Icons.bar_chart),
-      _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
-      _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
-      _metric(coinsWithBothZones.toString(), 'OB على الفريمين', Icons.check_circle),
-    ]),
-    panel(Row(children: [
-      const Icon(Icons.access_time, color: neon),
-      const SizedBox(width: 8),
-      Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: const TextStyle(color: Colors.white))),
-      if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
-    ])),
     if (analyzing) Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(children: [
         Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: analysisProgress == 0 ? 0.01 : analysisProgress, minHeight: 5, color: neon, backgroundColor: Colors.white12))),
         const SizedBox(width: 7),
         Text('${(analysisProgress * 100).ceil().clamp(1, 100)}%', style: const TextStyle(color: neon, fontSize: 10, fontWeight: FontWeight.bold)),
       ]),
     ),
-    panel(Text(status, style: const TextStyle(color: Colors.white70))),
-    ElevatedButton.icon(
-      onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null,
-      icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص'),
-      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: neon), padding: const EdgeInsets.symmetric(vertical: 14)),
-    ),
     panel(Column(children: [
-      const Text('أحدث النتائج', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-      if (displayedCoins.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: Colors.white70)))
-      else ...displayedCoins.take(3).map((c) => Row(children: [
-        Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
-        Text(c.price.toString(), style: const TextStyle(color: Colors.white)),
-        const SizedBox(width: 8),
-        Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
-      ])),
+      Row(children: [
+        const Icon(Icons.list_alt, color: neon, size: 22),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('ملخص النتائج', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17))),
+        TextButton(onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null, child: const Text('عرض الكل')),
+      ]),
+      if (displayedCoins.isEmpty)
+        const Padding(padding: EdgeInsets.all(10), child: Text('لا توجد نتائج بعد. ابدأ فحص السوق لعرض العملات المطابقة.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)))
+      else ...displayedCoins.take(3).map((coin) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          Expanded(flex: 3, child: Text(coin.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          Expanded(flex: 2, child: Text(coin.price.toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white))),
+          Expanded(flex: 2, child: Text(_volumeText(coin.volume), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11))),
+          Expanded(flex: 2, child: Text('${nearestValidDistance(coin.symbol)?.toStringAsFixed(2) ?? '--'}%', textAlign: TextAlign.end, style: const TextStyle(color: neon, fontWeight: FontWeight.bold))),
+        ]),
+      )),
     ])),
-    const Text('⚠ التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', textAlign: TextAlign.center, style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.tune, color: neon),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('ملخص الشروط الحالية', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: neon)),
+      ]),
+      Text(_conditionsSummary(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.5, fontSize: 12)),
+    ])),
+    SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: loading || analyzing ? null : runFullScan,
+        icon: const Icon(Icons.search, size: 23),
+        label: Text(loading ? 'جارٍ جلب الأزواج...' : analyzing ? 'جارٍ تحليل مناطق OB...' : 'بدء فحص السوق الآن', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 16), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+      ),
+    ),
+    const SizedBox(height: 4),
+    OutlinedButton.icon(
+      onPressed: _openConditions,
+      icon: const Icon(Icons.settings),
+      label: const Text('شروط الفحص'),
+      style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
+    ),
+    panel(Row(children: [
+      const Icon(Icons.access_time, color: neon),
+      const SizedBox(width: 8),
+      Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: const TextStyle(color: Colors.white70, fontSize: 11))),
+      if (loading || analyzing) const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
+    ])),
+    panel(Text(status, style: const TextStyle(color: Colors.white70, fontSize: 12))),
+    const Text('⚠ التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', textAlign: TextAlign.center, style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 11)),
   ]);
 
   Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
