@@ -1307,6 +1307,19 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
     panel(Text(_tr('التنبيهات','Alertes','Alerts'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    panel(SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: PushNotificationService.showTestNotification,
+        icon: const Icon(Icons.notifications_active),
+        label: Text(_tr('إرسال إشعار تجريبي للهاتف','Envoyer une notification test','Send a test notification')),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: neon,
+          side: const BorderSide(color: neon),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    )),
     panel(SwitchListTile(
       value: continuousObMonitoringEnabled,
       onChanged: _setContinuousObMonitoring,
