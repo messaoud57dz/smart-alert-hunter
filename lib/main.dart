@@ -908,37 +908,48 @@ class _ScannerPageState extends State<ScannerPage> {
     final four = obZones4H[coin.symbol];
     final selectedDistance = _distanceForFilter(coin);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      padding: const EdgeInsets.all(7),
+      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFFE9FFE9), Color(0xFFC9F6D2)]),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: neon, width: 1.4),
-        boxShadow: [BoxShadow(color: neon.withOpacity(.15), blurRadius: 6)],
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)],
+        ),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: neon, width: 1.5),
+        boxShadow: [
+          BoxShadow(color: neon.withOpacity(.28), blurRadius: 12, spreadRadius: 1),
+          BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 5, offset: const Offset(0, 3)),
+        ],
       ),
       child: Column(children: [
         Row(children: [
-          CircleAvatar(radius: 16, backgroundColor: const Color(0xFF087B25), child: Text('${index + 1}', style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: const Color(0xFF063D19),
+            child: Text('${index + 1}', style: const TextStyle(color: neon, fontWeight: FontWeight.bold)),
+          ),
           const SizedBox(width: 7),
-          Expanded(child: _copyField('العملة', coin.symbol, color: const Color(0xFF075A20), fontSize: 14)),
+          Expanded(child: _copyField('العملة', coin.symbol, color: Colors.white, fontSize: 14)),
           const SizedBox(width: 6),
-          _copyField('السعر الحالي', coin.price.toString(), color: const Color(0xFF075A20), fontSize: 13),
+          _copyField('السعر الحالي', coin.price.toString(), color: neon, fontSize: 13),
         ]),
-        const SizedBox(height: 4),
+        const SizedBox(height: 5),
         Row(children: [
-          const Icon(Icons.bar_chart, color: Color(0xFF078B38), size: 17),
-          const SizedBox(width: 3),
+          const Icon(Icons.bar_chart, color: neon, size: 18),
+          const SizedBox(width: 4),
           Expanded(child: Text('حجم 24 ساعة: ${_compactTradingVolume(coin.volume)}',
-            style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.w600, fontSize: 11))),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11))),
           Text(
             selectedDistance == null
                 ? 'لا توجد منطقة'
                 : '${resultFilter == '1d' ? 'مسافة 1D' : resultFilter == '4h' ? 'مسافة 4H' : resultFilter == 'both' ? 'متوسط مسافة الفريمين' : 'أقرب منطقة'}: ‎${selectedDistance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold, fontSize: 10),
+            style: const TextStyle(color: neon, fontWeight: FontWeight.bold, fontSize: 10),
           ),
         ]),
-        _zoneCard('1D', daily, const Color(0xFF0754B8)),
+        _zoneCard('1D', daily, const Color(0xFFFF3030)),
         _zoneCard('4H', four, const Color(0xFF168BE8)),
       ]),
     );
@@ -1048,14 +1059,33 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Widget homeView() => ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12), children: [
     panel(Container(
-      width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(15),
-        gradient: const LinearGradient(colors: [Color(0xFF003817), Color(0xFF001508)]),
+        borderRadius: BorderRadius.circular(17),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF06451D), Color(0xFF001307), Color(0xFF03250F)],
+        ),
       ),
-      child: Column(children: [
-        Text(_tr('اكتشف العملات الواعدة','Découvrez les cryptomonnaies prometteuses','Discover promising coins'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 23)),
-        Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
+      child: Stack(children: [
+        PositionedDirectional(
+          top: 0,
+          end: 0,
+          child: Icon(Icons.trending_up, color: neon.withOpacity(.22), size: 54),
+        ),
+        PositionedDirectional(
+          bottom: 0,
+          start: 0,
+          child: Icon(Icons.bar_chart, color: neon.withOpacity(.22), size: 42),
+        ),
+        Column(children: [
+          const Text('🐂  Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+          const SizedBox(height: 7),
+          Text(_tr('اكتشف العملات الواعدة','Découvrez les cryptomonnaies prometteuses','Discover promising coins'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 23)),
+          Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
+        ]),
       ]),
     )),
     panel(Column(children: [
@@ -1144,17 +1174,24 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
     SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(8, 4, 8, 7),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFF032A12), Color(0xFF001307)]),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: neon.withOpacity(.9), width: 1.2),
+          boxShadow: [BoxShadow(color: neon.withOpacity(.20), blurRadius: 10)],
+        ),
         child: Row(children: [
           IconButton(
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
             onPressed: () => setState(() => selectedTab = 0),
-            icon: const Icon(Icons.arrow_back, color: neon, size: 23),
+            icon: const Icon(Icons.arrow_forward, color: neon, size: 23),
             tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
           ),
-          const SizedBox(width: 3),
+          const SizedBox(width: 2),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -1163,11 +1200,19 @@ class _ScannerPageState extends State<ScannerPage> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 5),
                     child: ChoiceChip(
-                      label: Text(f.$2),
+                      label: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        child: Text(f.$2),
+                      ),
                       selected: resultFilter == f.$1,
                       selectedColor: neon,
-                      backgroundColor: const Color(0xFF042511),
-                      labelStyle: TextStyle(color: resultFilter == f.$1 ? Colors.black : Colors.white, fontSize: 12),
+                      backgroundColor: const Color(0xFF062713),
+                      side: BorderSide(color: resultFilter == f.$1 ? neon : Colors.white24),
+                      labelStyle: TextStyle(
+                        color: resultFilter == f.$1 ? Colors.black : Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                       onSelected: (_) => setState(() => resultFilter = f.$1),
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1257,7 +1302,14 @@ class _ScannerPageState extends State<ScannerPage> {
     return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
       backgroundColor: pageBackground,
       appBar: selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
-      body: IndexedStack(index: selectedTab, children: pages),
+      body: Stack(children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _TradingBackdropPainter(darkMode)),
+          ),
+        ),
+        IndexedStack(index: selectedTab, children: pages),
+      ]),
       bottomNavigationBar: selectedTab == 2 ? null : NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (value) => setState(() => selectedTab=value),
@@ -1272,4 +1324,72 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
     ));
   }
+}
+
+class _TradingBackdropPainter extends CustomPainter {
+  final bool darkMode;
+
+  const _TradingBackdropPainter(this.darkMode);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!darkMode) return;
+
+    final grid = Paint()
+      ..color = const Color(0xFF39FF14).withOpacity(.035)
+      ..strokeWidth = .6;
+    for (var i = 1; i < 8; i++) {
+      final y = size.height * i / 8;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    for (var i = 1; i < 6; i++) {
+      final x = size.width * i / 6;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+
+    const count = 22;
+    for (var i = 0; i < count; i++) {
+      final x = size.width * (i + .5) / count;
+      final y = size.height * (.10 + ((i * 7) % 17) / 100);
+      final bullish = i % 4 != 0;
+      final color = bullish
+          ? const Color(0xFF39FF14).withOpacity(.10)
+          : const Color(0xFF16A34A).withOpacity(.08);
+      final wick = Paint()
+        ..color = color
+        ..strokeWidth = 1.1;
+      final body = Paint()..color = color;
+      canvas.drawLine(Offset(x, y - 12), Offset(x, y + 12), wick);
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(x, y),
+          width: 5,
+          height: bullish ? 12 : 8,
+        ),
+        body,
+      );
+    }
+
+    final chart = Path()
+      ..moveTo(0, size.height * .91)
+      ..cubicTo(
+        size.width * .22, size.height * .82,
+        size.width * .31, size.height * .96,
+        size.width * .48, size.height * .87,
+      )
+      ..cubicTo(
+        size.width * .66, size.height * .77,
+        size.width * .78, size.height * .86,
+        size.width, size.height * .69,
+      );
+    final chartPaint = Paint()
+      ..color = const Color(0xFF39FF14).withOpacity(.10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    canvas.drawPath(chart, chartPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TradingBackdropPainter oldDelegate) =>
+      oldDelegate.darkMode != darkMode;
 }
