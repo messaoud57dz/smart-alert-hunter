@@ -180,7 +180,8 @@ class _ScannerPageState extends State<ScannerPage> {
       }));
       if (history.length > 30) history.removeRange(30, history.length);
       await prefs.setStringList('smart_alert_hunter_scan_history', history);
-      scanHistory = history.map((entry) => jsonDecode(entry) as Map<String, dynamic>).toList();
+      final restoredHistory = history.map((entry) => jsonDecode(entry) as Map<String, dynamic>).toList();
+      if (mounted) setState(() => scanHistory = restoredHistory);
     } catch (_) {
       // لا نوقف الفحص إذا تعذر الحفظ المحلي.
     }
