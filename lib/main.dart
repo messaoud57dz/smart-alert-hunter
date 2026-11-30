@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const SmartAlertApp());
 
@@ -80,6 +81,87 @@ class ScannerPage extends StatefulWidget {
 }
 
 class _ScannerPageState extends State<ScannerPage> {
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreSavedScan();
+  }
+
+  Future<void> _restoreSavedScan() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('smart_alert_hunter_latest_scan');
+      if (raw == null) return;
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final restoredCoins = (data['coins'] as List<dynamic>).map((item) {
+        final row = item as Map<String, dynamic>;
+        return Coin(row['symbol'] as String, (row['price'] as num).toDouble(), (row['volume'] as num).toDouble());
+      }).toList();
+      Map<String, ObZone?> readZones(String key) {
+        final source = (data[key] as Map<String, dynamic>? ?? {});
+        return source.map((symbol, value) {
+          if (value == null) return MapEntry(symbol, null);
+          final z = value as Map<String, dynamic>;
+          return MapEntry(symbol, ObZone((z['low'] as num).toDouble(), (z['high'] as num).toDouble(), (z['distance'] as num).toDouble(), breaker: z['breaker'] as bool? ?? false));
+        });
+      }
+      if (!mounted) return;
+      setState(() {
+        coins = restoredCoins;
+        obZones1D
+          ..clear()
+          ..addAll(readZones('ob1d'));
+        obZones4H
+          ..clear()
+          ..addAll(readZones('ob4h'));
+        analyzedSymbols
+          ..clear()
+          ..addAll((data['analyzed'] as List<dynamic>? ?? []).cast<String>());
+        hasAnalysisRun = data['hasAnalysisRun'] as bool? ?? false;
+        final time = data['lastScanAt'] as String?;
+        lastScanAt = time == null ? null : DateTime.tryParse(time);
+        status = 'تم استرجاع آخر نتائج الفحص المحفوظة';
+        pairMode = data['pairMode'] as String? ?? pairMode;
+        customSymbol = data['customSymbol'] as String? ?? customSymbol;
+        maxPrice = (data['maxPrice'] as num?)?.toDouble();
+        maxVolume = (data['maxVolume'] as num?)?.toDouble();
+        analysisMode = data['analysisMode'] as String? ?? analysisMode;
+        require4hOb = data['require4hOb'] as bool? ?? require4hOb;
+        proximityPercent = (data['proximityPercent'] as num?)?.toDouble();
+        proximityTarget = data['proximityTarget'] as String? ?? proximityTarget;
+      });
+    } catch (_) {
+      // تجاهل ملف حفظ قديم أو غير مكتمل، مع إبقاء التطبيق قابلاً للاستخدام.
+    }
+  }
+
+  Future<void> _saveLatestScan() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      Map<String, dynamic> writeZones(Map<String, ObZone?> zones) => zones.map((symbol, zone) => MapEntry(symbol, zone == null ? null : {
+        'low': zone.low, 'high': zone.high, 'distance': zone.distance, 'breaker': zone.breaker,
+      }));
+      await prefs.setString('smart_alert_hunter_latest_scan', jsonEncode({
+        'coins': coins.map((c) => {'symbol': c.symbol, 'price': c.price, 'volume': c.volume}).toList(),
+        'ob1d': writeZones(obZones1D),
+        'ob4h': writeZones(obZones4H),
+        'analyzed': analyzedSymbols.toList(),
+        'hasAnalysisRun': hasAnalysisRun,
+        'lastScanAt': lastScanAt?.toIso8601String(),
+        'pairMode': pairMode,
+        'customSymbol': customSymbol,
+        'maxPrice': maxPrice,
+        'maxVolume': maxVolume,
+        'analysisMode': analysisMode,
+        'require4hOb': require4hOb,
+        'proximityPercent': proximityPercent,
+        'proximityTarget': proximityTarget,
+      }));
+    } catch (_) {
+      // لا نوقف الفحص إذا تعذر الحفظ المحلي.
+    }
+  }
   bool loading = false;
   bool analyzing = false;
   bool hasAnalysisRun = false;
@@ -540,6 +622,8 @@ class _ScannerPageState extends State<ScannerPage> {
               ? ' | لا توجد عملات لديها OB صالح'
               : ' | الترتيب من الأقرب إلى الأبعد';
         });
+        lastScanAt = DateTime.now();
+        await _saveLatestScan();
       }
     }
   }
