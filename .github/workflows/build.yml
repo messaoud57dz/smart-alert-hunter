@@ -35,6 +35,13 @@ jobs:
       - name: Prepare Android project
         run: flutter create --org com.messaoud57dz --project-name smartalerthunter --platforms=android .
 
+      - name: Configure Firebase for Android
+        run: |
+          mkdir -p android/app
+          cp firebase/google-services.json android/app/google-services.json
+          sed -i '/plugins {/a\    id("com.google.gms.google-services") version "4.4.2" apply false' android/settings.gradle.kts
+          sed -i '/plugins {/a\    id("com.google.gms.google-services")' android/app/build.gradle.kts
+
       - name: Add Internet permission
         run: |
           sed -i '/<manifest /a\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
