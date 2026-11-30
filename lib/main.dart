@@ -84,6 +84,14 @@ class _ScannerPageState extends State<ScannerPage> {
   bool analyzing = false;
   bool hasAnalysisRun = false;
   int selectedTab = 0;
+  String resultFilter = 'all';
+  List<Coin> get filteredCoins {
+    final values = displayedCoins;
+    if (resultFilter == '1d') return values.where((c) => isValidZone(obZones1D[c.symbol])).toList();
+    if (resultFilter == '4h') return values.where((c) => isValidZone(obZones4H[c.symbol])).toList();
+    if (resultFilter == 'both') return values.where((c) => isValidZone(obZones1D[c.symbol]) && isValidZone(obZones4H[c.symbol])).toList();
+    return values;
+  }
   DateTime? lastScanAt;
   static const Color neon = Color(0xFF39FF14);
   Future<void> runFullScan() async { await scan(); if (mounted && coins.isNotEmpty) { await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); } }
@@ -604,10 +612,19 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Widget resultsView() => Column(children: [
     panel(const Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
-    Expanded(child: displayedCoins.isEmpty ? const Center(child: Text('لا توجد نتائج بعد', style: TextStyle(color: Colors.white70))) : ListView.builder(
-      itemCount: displayedCoins.length,
+    SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+      for (final f in [('all','جميع النتائج'),('1d','OB يومي 1D'),('4h','OB أربع ساعات 4H'),('both','الفريمين معاً')])
+        Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: ChoiceChip(
+          label: Text(f.$2), selected: resultFilter == f.$1, selectedColor: neon,
+          backgroundColor: const Color(0xFF042511),
+          labelStyle: TextStyle(color: resultFilter == f.$1 ? Colors.black : Colors.white),
+          onSelected: (_) => setState(() => resultFilter=f.$1),
+        )),
+    ])),
+    Expanded(child: filteredCoins.isEmpty ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70))) : ListView.builder(
+      itemCount: filteredCoins.length,
       itemBuilder: (context, index) {
-        final c=displayedCoins[index];
+        final c=filteredCoins[index];
         return Card(color: const Color(0xFF042511), child: ListTile(
           leading: CircleAvatar(backgroundColor: neon, child: Text((index+1).toString(), style: const TextStyle(color: Colors.black))),
           title: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white)),
