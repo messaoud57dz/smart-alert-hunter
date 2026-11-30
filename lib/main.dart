@@ -806,6 +806,7 @@ class _ScannerPageState extends State<ScannerPage> {
     final customPriceController = TextEditingController(text: maxPrice?.toString() ?? '');
     final customVolumeController = TextEditingController(text: maxVolume?.toStringAsFixed(0) ?? '');
     final symbolController = TextEditingController(text: customSymbol);
+    final customDistanceController = TextEditingController(text: proximityPercent?.toString() ?? '');
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -872,6 +873,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
                 choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) => analysisMode=v),
                 choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) => analysisMode=v),
+                const Padding(padding: EdgeInsets.only(top: 6), child: Text('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.', style: TextStyle(color: Colors.white70, fontSize: 12))),
               ]), Icons.show_chart),
               section('5. وجود منطقة OB على 4H', Column(children: [
                 choice('يشترط وجود OB صالح على 4H', true, require4hOb, (v) => require4hOb=v),
@@ -880,6 +882,7 @@ class _ScannerPageState extends State<ScannerPage> {
               section('6. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
                   choice(p == null ? 'بدون شرط اقتراب' : 'مسافة ${p.toStringAsFixed(0)}% أو أقل', p, proximityPercent, (v) => proximityPercent=v),
+                TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'تحديد مسافة مخصصة (%)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
               ]), Icons.radar),
               section('7. منطقة الاقتراب', Column(children: [
                 choice('منطقة OB اليومية (1D)', '1d', proximityTarget, (v) => proximityTarget=v),
@@ -888,7 +891,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; require4hOb=false; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; require4hOb=false; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: const Text('إعادة تعيين'),
                 style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
               )),
