@@ -1022,7 +1022,7 @@ class _ScannerPageState extends State<ScannerPage> {
         borderRadius: BorderRadius.circular(15),
         gradient: const LinearGradient(colors: [Color(0xFF003817), Color(0xFF001508)]),
       ),
-      child: const Column(children: [
+      child: Column(children: [
         Text(_tr('اكتشف العملات الواعدة','Découvrez les cryptomonnaies prometteuses','Discover promising coins'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 23)),
         Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
       ]),
@@ -1227,7 +1227,7 @@ class _ScannerPageState extends State<ScannerPage> {
       bottomNavigationBar: selectedTab == 2 ? null : NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (value) => setState(() => selectedTab=value),
-        destinations: const [
+        destinations: [
           NavigationDestination(icon: Icon(Icons.home), label: _tr('الرئيسية','Accueil','Home')),
           NavigationDestination(icon: Icon(Icons.tune), label: _tr('الشروط','Conditions','Conditions')),
           NavigationDestination(icon: Icon(Icons.analytics), label: _tr('النتائج','Résultats','Results')),
