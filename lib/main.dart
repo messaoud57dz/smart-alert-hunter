@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
+import 'cloud_sync_service.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await PushNotificationService.initialize();
+  await FirebaseCloudSyncService.initialize();
   runApp(const SmartAlertApp());
 }
 
@@ -163,6 +165,23 @@ class _ScannerPageState extends State<ScannerPage> {
         ..addAll(prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[]);
       appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
     });
+    await _syncCloudSettings();
+  }
+
+  Future<void> _syncCloudSettings() async {
+    await FirebaseCloudSyncService.syncSettings(
+      continuousMonitoringEnabled: continuousObMonitoringEnabled,
+      enabledSymbols: enabledAlertSymbols.toList(),
+      filters: <String, dynamic>{
+        'pairMode': pairMode,
+        'customSymbol': customSymbol,
+        'maxPrice': maxPrice,
+        'maxVolume': maxVolume,
+        'analysisMode': analysisMode,
+        'proximityPercent': proximityPercent,
+        'proximityTarget': proximityTarget,
+      },
+    );
   }
 
   Future<void> _setLanguage(String value) async {
@@ -177,12 +196,14 @@ class _ScannerPageState extends State<ScannerPage> {
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('smart_alert_enabled_symbols', enabledAlertSymbols.toList());
+    await _syncCloudSettings();
   }
 
   Future<void> _setContinuousObMonitoring(bool value) async {
     setState(() => continuousObMonitoringEnabled = value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('smart_alert_continuous_ob_monitoring', value);
+    await _syncCloudSettings();
   }
 
   Future<void> _setDarkMode(bool value) async {
@@ -280,8 +301,9 @@ class _ScannerPageState extends State<ScannerPage> {
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
       }));
+      await _syncCloudSettings();
     } catch (_) {
-      // لا نوقف الفحص إذا تعذر الحفظ المحلي.
+      // لا نوقف الفحص إذا تعذر الحفظ المحلي أو مزامنة Firebase.
     }
   }
   bool loading = false;
@@ -1353,7 +1375,7 @@ class _ScannerPageState extends State<ScannerPage> {
       activeColor: neon,
       secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? neon : secondaryText),
       title: Text(_tr('البحث المستمر عن مناطق OB الجديدة','Recherche continue des nouvelles zones OB','Continuous search for new OB zones'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-      subtitle: Text(continuousObMonitoringEnabled ? _tr('الخيار مفعّل — ربط خدمة المراقبة والإشعارات قيد التجهيز','Option activée — connexion du service de surveillance et des notifications en préparation','Enabled — monitoring and push notification service setup is pending') : _tr('متوقف — فعّله لطلب تشغيل المراقبة المستمرة','Désactivé — activez pour demander la surveillance continue','Off — enable to request continuous monitoring'), style: TextStyle(color: secondaryText)),
+      subtitle: Text(continuousObMonitoringEnabled ? _tr('المراقبة السحابية مفعّلة — يتم الفحص دورياً عند اكتمال إعداد Firebase','Surveillance cloud activée — vérification périodique après configuration Firebase','Cloud monitoring enabled — periodic checks run after Firebase setup') : _tr('متوقف — فعّله لتشغيل المراقبة السحابية','Désactivé — activez pour lancer la surveillance cloud','Off — enable cloud monitoring'), style: TextStyle(color: secondaryText)),
     )),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
       panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
@@ -1366,7 +1388,7 @@ class _ScannerPageState extends State<ScannerPage> {
       const SizedBox(width: 8),
       Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: TextStyle(color: primaryText))),
     ]))),
-    panel(const Text('هذه تنبيهات ناتجة عن آخر فحص فقط؛ لا توجد مراقبة مستمرة في الخلفية.', style: TextStyle(color: Colors.amber))),
+    panel(const Text('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.', style: TextStyle(color: Colors.amber))),
   ]);
 
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
