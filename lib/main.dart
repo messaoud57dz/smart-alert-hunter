@@ -275,6 +275,7 @@ class _ScannerPageState extends State<ScannerPage> {
         proximityPercent = (data['proximityPercent'] as num?)?.toDouble();
         proximityTarget = data['proximityTarget'] as String? ?? proximityTarget;
       });
+      await _syncCloudSettings();
     } catch (_) {
       // تجاهل ملف حفظ قديم أو غير مكتمل، مع إبقاء التطبيق قابلاً للاستخدام.
     }
