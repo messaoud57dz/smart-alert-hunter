@@ -871,8 +871,8 @@ class _ScannerPageState extends State<ScannerPage> {
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
-                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) => analysisMode=v),
-                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) => analysisMode=v),
+                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; require4hOb=false; }),
+                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
                 const Padding(padding: EdgeInsets.only(top: 6), child: Text('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.', style: TextStyle(color: Colors.white70, fontSize: 12))),
               ]), Icons.show_chart),
               section('5. وجود منطقة OB على 4H', Column(children: [
