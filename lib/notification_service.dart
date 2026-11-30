@@ -69,6 +69,27 @@ class PushNotificationService {
     }
   }
 
+  /// Sends a local test notification to verify Android permission and channel setup.
+  static Future<void> showTestNotification() async {
+    await _localNotifications.show(
+      20261130,
+      'Smart Alert Hunter',
+      'تم اختبار الإشعارات بنجاح. التطبيق قادر على عرض التنبيهات على الهاتف.',
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: const DarwinNotificationDetails(),
+      ),
+      payload: 'notification_test',
+    );
+  }
+
   static Future<void> _saveToken(String? token) async {
     if (token == null || token.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
