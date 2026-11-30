@@ -339,18 +339,8 @@ class _ScannerPageState extends State<ScannerPage> {
       final daily = isValidZone(obZones1D[coin.symbol]);
       final fourHour = isValidZone(obZones4H[coin.symbol]);
       if (!daily && !fourHour) return false;
-      if (proximityPercent != null) {
-        final nearDaily = isValidZone(obZones1D[coin.symbol]) &&
-            obZones1D[coin.symbol]!.distance <= proximityPercent!;
-        final nearFourHour = isValidZone(obZones4H[coin.symbol]) &&
-            obZones4H[coin.symbol]!.distance <= proximityPercent!;
-        final isNearTarget = proximityTarget == '1d'
-            ? nearDaily
-            : proximityTarget == '4h'
-                ? nearFourHour
-                : nearDaily || nearFourHour;
-        if (!isNearTarget) return false;
-      }
+      // لا نُسقط العملات البعيدة من صفحة النتائج؛ شرط الاقتراب للتنبيه
+      // وليس لتقليص قائمة العملات التي لديها OB صالح.
       return true;
     }).toList();
 
@@ -775,7 +765,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
           Text(
             'البعد عن المنطقة: '
-            '${zone.distance.toStringAsFixed(2)}%',
+            '\u200E${zone.distance.toStringAsFixed(2)}%',
             style: TextStyle(
               color: color,
             ),
@@ -873,7 +863,7 @@ class _ScannerPageState extends State<ScannerPage> {
           _copyField('السعر العلوي', z.high.toString(), color: tint, fontSize: 12),
           _copyField('السعر السفلي', z.low.toString(), color: tint, fontSize: 12),
         ]),
-        Align(alignment: Alignment.centerLeft, child: Text('المسافة: ${z.distance.toStringAsFixed(2)}%', style: TextStyle(color: tint, fontWeight: FontWeight.bold))),
+        Align(alignment: Alignment.centerLeft, child: Text('المسافة: \u200E${z.distance.toStringAsFixed(2)}%', textDirection: TextDirection.rtl, style: TextStyle(color: tint, fontWeight: FontWeight.bold))),
       ]),
     );
   }
@@ -881,7 +871,7 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget _coinCard(Coin coin, int index) {
     final daily = obZones1D[coin.symbol];
     final four = obZones4H[coin.symbol];
-    final nearest = nearestValidDistance(coin.symbol);
+    final selectedDistance = _distanceForFilter(coin);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       padding: const EdgeInsets.all(10),
@@ -904,7 +894,13 @@ class _ScannerPageState extends State<ScannerPage> {
           const Icon(Icons.bar_chart, color: Color(0xFF078B38), size: 20),
           const SizedBox(width: 4),
           Expanded(child: Text('حجم 24 ساعة: ${coin.volume.toStringAsFixed(0)} USDT', style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.w600, fontSize: 12))),
-          Text(nearest == null ? 'لا توجد منطقة' : 'أقرب منطقة: ${nearest.toStringAsFixed(2)}%', style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold, fontSize: 11)),
+          Text(
+            selectedDistance == null
+                ? 'لا توجد منطقة'
+                : '${resultFilter == '1d' ? 'مسافة 1D' : resultFilter == '4h' ? 'مسافة 4H' : resultFilter == 'both' ? 'متوسط مسافة الفريمين' : 'أقرب منطقة'}: \u200E${selectedDistance.toStringAsFixed(2)}%',
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold, fontSize: 11),
+          ),
         ]),
         _zoneCard('1D', daily, const Color(0xFF0754B8)),
         _zoneCard('4H', four, const Color(0xFF168BE8)),
@@ -1056,7 +1052,7 @@ class _ScannerPageState extends State<ScannerPage> {
       _metric(coins.length.toString(), 'زوج مفحوص', Icons.bar_chart),
       _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
       _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
-      _metric(coinsWithBothZones.toString(), 'OB على الفريمين', Icons.check_circle),
+      _metric((obZones1D.values.where(isValidZone).length + obZones4H.values.where(isValidZone).length).toString(), 'إجمالي مناطق OB', Icons.check_circle),
     ]),
     panel(Row(children: [
       const Icon(Icons.access_time, color: neon),
@@ -1091,13 +1087,16 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget resultsView() => Column(children: [
-    Padding(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-      child: Row(children: [
+    SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+        child: Row(children: [
         Expanded(child: Text(_tr('نتائج الفحص','Résultats de l’analyse','Scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18))),
         if (loading || analyzing)
           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
-      ]),
+        ]),
+      ),
     ),
     Expanded(
       child: filteredCoins.isEmpty
