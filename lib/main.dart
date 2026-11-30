@@ -164,13 +164,32 @@ class _ScannerPageState extends State<ScannerPage> {
   bool analyzing = false;
   bool hasAnalysisRun = false;
   int selectedTab = 0;
-  String resultFilter = '1d';
+  String resultFilter = 'all';
+  double? _distanceForFilter(Coin coin) {
+    final daily = obZones1D[coin.symbol];
+    final four = obZones4H[coin.symbol];
+    if (resultFilter == '1d') return isValidZone(daily) ? daily!.distance : null;
+    if (resultFilter == '4h') return isValidZone(four) ? four!.distance : null;
+    if (resultFilter == 'both') {
+      if (!isValidZone(daily) || !isValidZone(four)) return null;
+      return (daily!.distance + four!.distance) / 2;
+    }
+    return nearestValidDistance(coin.symbol);
+  }
+
   List<Coin> get filteredCoins {
-    final values = displayedCoins;
-    if (resultFilter == '1d') return values.where((c) => isValidZone(obZones1D[c.symbol])).toList();
-    if (resultFilter == '4h') return values.where((c) => isValidZone(obZones4H[c.symbol])).toList();
-    if (resultFilter == 'both') return values.where((c) => isValidZone(obZones1D[c.symbol]) && isValidZone(obZones4H[c.symbol])).toList();
-    return values;
+    final result = displayedCoins.where((coin) {
+      final daily = isValidZone(obZones1D[coin.symbol]);
+      final four = isValidZone(obZones4H[coin.symbol]);
+      if (resultFilter == '1d') return daily;
+      if (resultFilter == '4h') return four;
+      if (resultFilter == 'both') return daily && four;
+      return daily || four;
+    }).toList();
+    result.sort((a, b) =>
+        (_distanceForFilter(a) ?? double.infinity)
+            .compareTo(_distanceForFilter(b) ?? double.infinity));
+    return result;
   }
   DateTime? lastScanAt;
   static const Color neon = Color(0xFF39FF14);
@@ -233,9 +252,7 @@ class _ScannerPageState extends State<ScannerPage> {
       if (!analyzedSymbols.contains(coin.symbol)) return false;
       final daily = isValidZone(obZones1D[coin.symbol]);
       final fourHour = isValidZone(obZones4H[coin.symbol]);
-      if (analysisMode == '1d' && !daily) return false;
-      if (analysisMode == '4h' && !fourHour) return false;
-      if (analysisMode == 'both' && !daily && !fourHour) return false;
+      if (!daily && !fourHour) return false;
       if (proximityPercent != null) {
         final nearDaily = isValidZone(obZones1D[coin.symbol]) &&
             obZones1D[coin.symbol]!.distance <= proximityPercent!;
@@ -685,7 +702,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
 
   Widget panel(Widget child) => Container(
-    margin: const EdgeInsets.all(7),
+    margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
     padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
       gradient: const LinearGradient(colors: [Color(0xFF063719), Color(0xFF001609)]),
@@ -828,7 +845,7 @@ class _ScannerPageState extends State<ScannerPage> {
             borderRadius: BorderRadius.circular(15),
           ),
           child: ExpansionTile(
-            initiallyExpanded: true,
+            initiallyExpanded: false,
             iconColor: neon,
             collapsedIconColor: neon,
             leading: Icon(icon, color: neon),
@@ -846,7 +863,7 @@ class _ScannerPageState extends State<ScannerPage> {
           onChanged: (v) { if (v != null) { change(v); setSheet(() {}); setState(() {}); } },
         );
         return SafeArea(child: SizedBox(
-          height: MediaQuery.of(context).size.height * .88,
+          height: MediaQuery.of(context).size.height * .96,
           child: Column(children: [
             Padding(padding: const EdgeInsets.all(14), child: Row(children: [
               const Icon(Icons.tune, color: neon),
@@ -912,17 +929,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); });
   }
 
-  Widget homeView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(Row(children: [
-      const Icon(Icons.track_changes, color: neon, size: 38),
-      const SizedBox(width: 8),
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
-        Text('Find the Best Opportunities', style: TextStyle(color: Colors.white70, fontSize: 11)),
-      ])),
-      IconButton(onPressed: () => setState(() => selectedTab=3), icon: const Icon(Icons.notifications_active, color: neon)),
-      IconButton(onPressed: () => setState(() => selectedTab=5), icon: const Icon(Icons.settings, color: neon)),
-    ])),
+  Widget homeView() => ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12), children: [
     panel(Container(
       width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
       decoration: BoxDecoration(
@@ -931,7 +938,7 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
       child: const Column(children: [
         Text('اكتشف العملات الواعدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 23)),
-        Text('بأدق المعايير وأسرع التنبيهات', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold, fontSize: 16)),
+        Text('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold, fontSize: 15)),
       ]),
     )),
     panel(Column(children: [
@@ -988,7 +995,6 @@ class _ScannerPageState extends State<ScannerPage> {
         Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
       ])),
     ])),
-    const Text('⚠ التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', textAlign: TextAlign.center, style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
   ]);
 
   Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
@@ -1000,53 +1006,58 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Widget resultsView() => Column(children: [
     Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(4, 2, 10, 2),
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
       child: Row(children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-          padding: EdgeInsets.zero,
-          onPressed: () => setState(() => selectedTab = 0),
-          icon: const Icon(Icons.arrow_back, color: neon, size: 22),
-          tooltip: 'العودة إلى الرئيسية',
-        ),
-        const SizedBox(width: 5),
-        const Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-        const Spacer(),
+        const Expanded(child: Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18))),
         if (loading || analyzing)
           const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
       ]),
-    ),
-    Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final f in [('1d','OB يومي 1D'),('4h','OB أربع ساعات 4H'),('both','الفريمين معاً')])
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 5),
-              child: ChoiceChip(
-                label: Text(f.$2),
-                selected: resultFilter == f.$1,
-                selectedColor: neon,
-                backgroundColor: const Color(0xFF042511),
-                labelStyle: TextStyle(color: resultFilter == f.$1 ? Colors.black : Colors.white),
-                onSelected: (_) => setState(() => resultFilter = f.$1),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-        ]),
-      ),
     ),
     Expanded(
       child: filteredCoins.isEmpty
           ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70)))
           : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: 8),
               itemCount: filteredCoins.length,
               itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
             ),
+    ),
+    SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+        child: Row(children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            onPressed: () => setState(() => selectedTab = 0),
+            icon: const Icon(Icons.arrow_back, color: neon, size: 23),
+            tooltip: 'العودة إلى الرئيسية',
+          ),
+          const SizedBox(width: 3),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final f in [('1d','1D'),('4h','4H'),('both','كلا الفريمين'),('all','جميعهم')])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 5),
+                    child: ChoiceChip(
+                      label: Text(f.$2),
+                      selected: resultFilter == f.$1,
+                      selectedColor: neon,
+                      backgroundColor: const Color(0xFF042511),
+                      labelStyle: TextStyle(color: resultFilter == f.$1 ? Colors.black : Colors.white, fontSize: 12),
+                      onSelected: (_) => setState(() => resultFilter = f.$1),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
     ),
   ]);
 
