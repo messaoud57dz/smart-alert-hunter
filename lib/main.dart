@@ -794,11 +794,11 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   Widget _metric(String value, String label, IconData icon) => Expanded(
-    child: SizedBox(
-      height: 104,
+    child: AspectRatio(
+      aspectRatio: 1,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
         decoration: BoxDecoration(
           color: const Color(0xFF03250F),
           borderRadius: BorderRadius.circular(14),
@@ -807,12 +807,12 @@ class _ScannerPageState extends State<ScannerPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: neon, size: 22),
-            const SizedBox(height: 4),
-            Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 19)),
+            Icon(icon, color: neon, size: 20),
+            const SizedBox(height: 3),
+            Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
             const SizedBox(height: 2),
             Text(label, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: secondaryText, fontSize: 11, height: 1.1)),
+              style: TextStyle(color: secondaryText, fontSize: 10, height: 1.1)),
           ],
         ),
       ),
@@ -1127,6 +1127,7 @@ class _ScannerPageState extends State<ScannerPage> {
         style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 17)),
       )),
     ]),
+    const SizedBox(height: 18),
     Row(children: [
       _metric(coins.length.toString(), 'زوج مفحوص', Icons.bar_chart),
       _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
