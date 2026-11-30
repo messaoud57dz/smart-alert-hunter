@@ -90,6 +90,18 @@ class PushNotificationService {
     );
   }
 
+  /// Gets the current device token for a Firebase Console test message.
+  static Future<String?> getFcmToken() async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      await _saveToken(token);
+      return token;
+    } catch (error) {
+      debugPrint('Unable to get FCM token: $error');
+      return null;
+    }
+  }
+
   static Future<void> _saveToken(String? token) async {
     if (token == null || token.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
