@@ -190,8 +190,8 @@ def scan_symbol(symbol, market, filters):
         rows = api_get("/api/v3/klines", {
             "symbol": symbol, "interval": interval, "limit": str(CANDLE_LIMIT)
         })
-        # Exclude the currently forming candle, as in the V2 scan.
-        candles = parse_klines(rows[:-1])
+        # Match V2 analyzeCoin(): it passes the complete Binance kline response.
+        candles = parse_klines(rows)
         zone = find_bullish_ob(candles, price)
         if zone and not zone["breaker"]:
             zones[key] = zone
@@ -210,17 +210,14 @@ def scan_symbol(symbol, market, filters):
         return None
 
     # "both" follows the app's description: either selected zone can qualify.
-    qualifying = [(tf, zone) for tf, zone in selected
-                  if zone["distance"] <= float(threshold)]
-    if not qualifying:
-        return None
-    tf, zone = min(qualifying, key=lambda item: item[1]["distance"])
+    tf, zone = min(selected, key=lambda item: item[1]["distance"])
     return {
         "timeframe": tf,
         "price": price,
         "zoneLow": zone["low"],
         "zoneHigh": zone["high"],
         "distancePercent": zone["distance"],
+        "isNear": zone["distance"] <= float(threshold),
     }
 
 
@@ -249,11 +246,15 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
             previous = state_ref.get()
             previous_data = previous.to_dict() or {}
             zone_key = f'{result["zoneLow"]:.12g}:{result["zoneHigh"]:.12g}'
-            already_sent = (
-                previous_data.get("zoneKey") == zone_key
-                and previous_data.get("notified") is True
-            )
-            if already_sent:
+            same_zone = previous_data.get("zoneKey") == zone_key
+            if not result["isNear"]:
+                if same_zone and previous_data.get("notified") is True:
+                    state_ref.set({
+                        "notified": False,
+                        "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                    }, merge=True)
+                continue
+            if same_zone and previous_data.get("notified") is True:
                 continue
 
             title = f"Smart Alert Hunter — {symbol}"
