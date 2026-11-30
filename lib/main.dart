@@ -89,6 +89,7 @@ class _ScannerPageState extends State<ScannerPage> {
   String appLanguage = 'ar';
   bool darkMode = true;
   bool continuousObMonitoringEnabled = false;
+  final Set<String> enabledAlertSymbols = <String>{};
 
   String _tr(String ar, String fr, String en) =>
       appLanguage == 'fr' ? fr : appLanguage == 'en' ? en : ar;
@@ -139,6 +140,9 @@ class _ScannerPageState extends State<ScannerPage> {
       appLanguage = prefs.getString('smart_alert_language') ?? 'ar';
       darkMode = prefs.getBool('smart_alert_dark_mode') ?? true;
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
+      enabledAlertSymbols
+        ..clear()
+        ..addAll(prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[]);
       appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
     });
   }
@@ -147,6 +151,14 @@ class _ScannerPageState extends State<ScannerPage> {
     setState(() => appLanguage = value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('smart_alert_language', value);
+  }
+
+  Future<void> _toggleCoinAlert(String symbol) async {
+    setState(() {
+      if (!enabledAlertSymbols.add(symbol)) enabledAlertSymbols.remove(symbol);
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('smart_alert_enabled_symbols', enabledAlertSymbols.toList());
   }
 
   Future<void> _setContinuousObMonitoring(bool value) async {
@@ -1288,7 +1300,11 @@ class _ScannerPageState extends State<ScannerPage> {
     if (!hasAnalysisRun || displayedCoins.isEmpty)
       panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
     else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
-      const Icon(Icons.notifications_active, color: Colors.amber),
+      IconButton(
+        tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
+        onPressed: () => _toggleCoinAlert(c.symbol),
+        icon: Icon(enabledAlertSymbols.contains(c.symbol) ? Icons.notifications_active : Icons.notifications_none, color: enabledAlertSymbols.contains(c.symbol) ? neon : secondaryText),
+      ),
       const SizedBox(width: 8),
       Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: TextStyle(color: primaryText))),
     ]))),
