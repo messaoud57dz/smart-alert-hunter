@@ -94,6 +94,17 @@ class _ScannerPageState extends State<ScannerPage> {
   }
   DateTime? lastScanAt;
   static const Color neon = Color(0xFF39FF14);
+  // شروط الفحص التي يختارها المستخدم من نافذة الشروط
+  String pairMode = 'usdt';
+  String customSymbol = '';
+  double? maxPrice = 1.0;
+  double? maxVolume = 5000000;
+  String analysisMode = 'both'; // both, 1d, 4h
+  bool require4hOb = false;
+  double? proximityPercent = 5.0;
+  String proximityTarget = '1d'; // 1d, 4h
+  bool showAllPairs = false;
+
   Future<void> runFullScan() async { final ok = await scan(); if (!ok || !mounted || coins.isEmpty) return; await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); }
 
   String status = 'اضغط على تحديث لجلب أزواج Binance Spot';
@@ -140,12 +151,20 @@ class _ScannerPageState extends State<ScannerPage> {
     }
 
     final result = coins.where((coin) {
-      if (!analyzedSymbols.contains(coin.symbol)) {
-        return false;
+      if (!analyzedSymbols.contains(coin.symbol)) return false;
+      final daily = isValidZone(obZones1D[coin.symbol]);
+      final fourHour = isValidZone(obZones4H[coin.symbol]);
+      if (analysisMode == '1d' && !daily) return false;
+      if (analysisMode == '4h' && !fourHour) return false;
+      if (analysisMode == 'both' && !daily && !fourHour) return false;
+      if (require4hOb && !fourHour) return false;
+      if (proximityPercent != null) {
+        final target = proximityTarget == '1d'
+            ? obZones1D[coin.symbol]
+            : obZones4H[coin.symbol];
+        if (!isValidZone(target) || target!.distance > proximityPercent!) return false;
       }
-
-      return isValidZone(obZones1D[coin.symbol]) ||
-          isValidZone(obZones4H[coin.symbol]);
+      return true;
     }).toList();
 
     result.sort((a, b) {
@@ -203,12 +222,15 @@ class _ScannerPageState extends State<ScannerPage> {
             ) ??
             0;
 
-        if (price > 0 &&
-            price <= 1 &&
-            volume >= 500000) {
-          found.add(
-            Coin(symbol, price, volume),
-          );
+        final pairAllowed = pairMode == 'all'
+            ? true
+            : pairMode == 'custom'
+                ? symbol.toUpperCase() == customSymbol.trim().toUpperCase()
+                : symbol.endsWith('USDT');
+        final priceAllowed = maxPrice == null || price <= maxPrice!;
+        final volumeAllowed = maxVolume == null || volume <= maxVolume!;
+        if (price > 0 && pairAllowed && priceAllowed && volumeAllowed) {
+          found.add(Coin(symbol, price, volume));
         }
       }
 
@@ -461,8 +483,8 @@ class _ScannerPageState extends State<ScannerPage> {
             await Future.wait<CoinAnalysisResult>(
           batch.map((coin) async {
             final zones = await Future.wait<ObZone?>([
-              analyzeCoin(coin, '1d'),
-              analyzeCoin(coin, '4h'),
+              analysisMode == '4h' ? Future.value(null) : analyzeCoin(coin, '1d'),
+              analysisMode == '1d' ? Future.value(null) : analyzeCoin(coin, '4h'),
             ]);
 
             return CoinAnalysisResult(
@@ -570,45 +592,337 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
 
+
   Widget panel(Widget child) => Container(
-    margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: const Color(0xFF042511), borderRadius: BorderRadius.circular(18), border: Border.all(color: neon)),
+    margin: const EdgeInsets.all(7),
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFF063719), Color(0xFF001609)]),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: neon.withOpacity(.9), width: 1.3),
+      boxShadow: [BoxShadow(color: neon.withOpacity(.18), blurRadius: 10)],
+    ),
     child: child,
   );
 
+  Widget _metric(String value, String label, IconData icon) => Expanded(
+    child: Container(
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF03250F),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: neon.withOpacity(.75)),
+      ),
+      child: Column(children: [
+        Icon(icon, color: neon, size: 22),
+        const SizedBox(height: 4),
+        Text(value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 19)),
+        Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+      ]),
+    ),
+  );
+
+  String _priceText(double? value) => value == null ? 'بدون حد' : value.toString();
+  String _volumeText(double? value) => value == null ? 'بدون حد أعلى' : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
+
+  String _conditionsSummary() {
+    final pairs = pairMode == 'all' ? 'جميع الأزواج' : pairMode == 'custom' ? customSymbol : 'أزواج USDT';
+    final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
+    final target = proximityTarget == '1d' ? 'OB يومي' : 'OB 4H';
+    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
+  }
+
+  Future<void> _copy(String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم النسخ'), duration: Duration(milliseconds: 800)),
+    );
+  }
+
+  Widget _copyField(String label, String value, {Color color = Colors.white, double fontSize = 15}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    decoration: BoxDecoration(
+      color: const Color(0xFF001A0A),
+      border: Border.all(color: color.withOpacity(.85)),
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: TextStyle(color: color.withOpacity(.8), fontSize: 10)),
+        Text(value, textDirection: TextDirection.ltr, style: TextStyle(color: color, fontSize: fontSize, fontWeight: FontWeight.bold)),
+      ])),
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        padding: EdgeInsets.zero,
+        onPressed: () => _copy(value),
+        icon: Icon(Icons.copy, color: color, size: 17),
+      ),
+    ]),
+  );
+
+  Widget _zoneCard(String timeframe, ObZone? zone, Color tint) {
+    if (!isValidZone(zone)) return const SizedBox.shrink();
+    final z = zone!;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: tint.withOpacity(.10),
+        border: Border.all(color: tint.withOpacity(.9)),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('ICT Bullish OB $timeframe', style: TextStyle(color: tint, fontWeight: FontWeight.bold)),
+        Wrap(spacing: 5, runSpacing: 5, children: [
+          _copyField('السعر العلوي', z.high.toString(), color: tint, fontSize: 12),
+          _copyField('السعر السفلي', z.low.toString(), color: tint, fontSize: 12),
+        ]),
+        Align(alignment: Alignment.centerLeft, child: Text('المسافة: ${z.distance.toStringAsFixed(2)}%', style: TextStyle(color: tint, fontWeight: FontWeight.bold))),
+      ]),
+    );
+  }
+
+  Widget _coinCard(Coin coin, int index) {
+    final daily = obZones1D[coin.symbol];
+    final four = obZones4H[coin.symbol];
+    final nearest = nearestValidDistance(coin.symbol);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFE9FFE9), Color(0xFFC9F6D2)]),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: neon, width: 1.5),
+        boxShadow: [BoxShadow(color: neon.withOpacity(.17), blurRadius: 8)],
+      ),
+      child: Column(children: [
+        Row(children: [
+          CircleAvatar(radius: 16, backgroundColor: const Color(0xFF087B25), child: Text('${index + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+          const SizedBox(width: 7),
+          Expanded(child: _copyField('العملة', coin.symbol, color: const Color(0xFF075A20), fontSize: 14)),
+          const SizedBox(width: 6),
+          _copyField('السعر الحالي', coin.price.toString(), color: const Color(0xFF075A20), fontSize: 13),
+        ]),
+        const SizedBox(height: 7),
+        Row(children: [
+          const Icon(Icons.bar_chart, color: Color(0xFF078B38), size: 20),
+          const SizedBox(width: 4),
+          Expanded(child: Text('حجم 24 ساعة: ${coin.volume.toStringAsFixed(0)} USDT', style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.w600, fontSize: 12))),
+          Text(nearest == null ? 'لا توجد منطقة' : 'أقرب منطقة: ${nearest.toStringAsFixed(2)}%', style: const TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold, fontSize: 11)),
+        ]),
+        _zoneCard('1D', daily, const Color(0xFF0754B8)),
+        _zoneCard('4H', four, const Color(0xFF168BE8)),
+      ]),
+    );
+  }
+
+  void _openConditions() {
+    final customPriceController = TextEditingController(text: maxPrice?.toString() ?? '');
+    final customVolumeController = TextEditingController(text: maxVolume?.toStringAsFixed(0) ?? '');
+    final symbolController = TextEditingController(text: customSymbol);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF001B0B),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheet) {
+        Widget section(String title, Widget child, IconData icon) => Container(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF042A13),
+            border: Border.all(color: neon.withOpacity(.8)),
+            borderRadius: BorderRadius.circular(15),
+          ),
+          child: ExpansionTile(
+            initiallyExpanded: true,
+            iconColor: neon,
+            collapsedIconColor: neon,
+            leading: Icon(icon, color: neon),
+            title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            children: [Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: child)],
+          ),
+        );
+        Widget choice<T>(String title, T value, T current, ValueChanged<T> change) => RadioListTile<T>(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          activeColor: neon,
+          title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13)),
+          value: value,
+          groupValue: current,
+          onChanged: (v) { if (v != null) { change(v); setSheet(() {}); setState(() {}); } },
+        );
+        return SafeArea(child: SizedBox(
+          height: MediaQuery.of(context).size.height * .88,
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+              const Icon(Icons.tune, color: neon),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('شروط الفحص', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white)),
+            ])),
+            Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+              section('1. أزواج التداول', Column(children: [
+                choice('جميع الأزواج', 'all', pairMode, (v) => pairMode=v),
+                choice('أزواج USDT فقط', 'usdt', pairMode, (v) => pairMode=v),
+                choice('اختيار زوج محدد', 'custom', pairMode, (v) => pairMode=v),
+                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { customSymbol=v; }),
+              ]), Icons.currency_exchange),
+              section('2. سعر العملة (USDT)', Column(children: [
+                choice('أقل من أو يساوي 1 USDT', 1.0, maxPrice, (v) => maxPrice=v),
+                choice('أقل من أو يساوي 2 USDT', 2.0, maxPrice, (v) => maxPrice=v),
+                choice('بدون حد للسعر', null, maxPrice, (v) => maxPrice=v),
+                const Divider(color: Colors.white24),
+                TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
+              ]), Icons.attach_money),
+              section('3. حجم التداول خلال 24 ساعة', Column(children: [
+                choice('≤ 500,000 USDT', 500000.0, maxVolume, (v) => maxVolume=v),
+                choice('≤ 1,000,000 USDT', 1000000.0, maxVolume, (v) => maxVolume=v),
+                choice('≤ 5,000,000 USDT', 5000000.0, maxVolume, (v) => maxVolume=v),
+                choice('≤ 10,000,000 USDT', 10000000.0, maxVolume, (v) => maxVolume=v),
+                choice('بدون حد أعلى', null, maxVolume, (v) => maxVolume=v),
+                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أقصى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxVolume=n; setSheet((){}); setState((){});} }),
+              ]), Icons.bar_chart),
+              section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
+                choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
+                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) => analysisMode=v),
+                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) => analysisMode=v),
+              ]), Icons.show_chart),
+              section('5. وجود منطقة OB على 4H', Column(children: [
+                choice('يشترط وجود OB صالح على 4H', true, require4hOb, (v) => require4hOb=v),
+                choice('بدون شرط وجود OB على 4H', false, require4hOb, (v) => require4hOb=v),
+              ]), Icons.check_circle),
+              section('6. مسافة الاقتراب من المنطقة', Column(children: [
+                for (final p in <double?>[1,3,5,10,15,20,null])
+                  choice(p == null ? 'بدون شرط اقتراب' : 'مسافة ${p.toStringAsFixed(0)}% أو أقل', p, proximityPercent, (v) => proximityPercent=v),
+              ]), Icons.radar),
+              section('7. منطقة الاقتراب', Column(children: [
+                choice('منطقة OB اليومية (1D)', '1d', proximityTarget, (v) => proximityTarget=v),
+                choice('منطقة OB أربع ساعات (4H)', '4h', proximityTarget, (v) => proximityTarget=v),
+              ]), Icons.place),
+            ])),
+            Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; require4hOb=false; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; }); setState((){}); },
+                icon: const Icon(Icons.refresh), label: const Text('إعادة تعيين'),
+                style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
+              )),
+              const SizedBox(width: 8),
+              Expanded(child: ElevatedButton.icon(
+                onPressed: () { setState(() {}); Navigator.pop(sheetContext); },
+                icon: const Icon(Icons.check), label: const Text('اعتماد الشروط'),
+                style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black),
+              )),
+            ])),
+          ]),
+        ));
+      }),
+    ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); });
+  }
+
   Widget homeView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(const Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22))),
-    panel(const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('اكتشف العملات الواعدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 24)),
-      Text('بأدق المعايير وأسرع التنبيهات', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold)),
-    ])),
-    panel(const Text('ملخص شروط الفحص: أزواج USDT | السعر ≤ 1 USDT | حجم التداول ≥ 500K | تحليل OB 1D + 4H', style: TextStyle(color: Colors.white))),
-    Row(children: [
-      Expanded(child: ElevatedButton.icon(onPressed: () => setState(() => selectedTab=1), icon: const Icon(Icons.tune), label: const Text('شروط الفحص'))),
+    panel(Row(children: [
+      const Icon(Icons.track_changes, color: neon, size: 38),
       const SizedBox(width: 8),
-      Expanded(child: ElevatedButton.icon(onPressed: loading || analyzing ? null : runFullScan, icon: const Icon(Icons.search), label: const Text('بدء الفحص الآن'))),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+        Text('Find the Best Opportunities', style: TextStyle(color: Colors.white70, fontSize: 11)),
+      ])),
+      IconButton(onPressed: () => setState(() => selectedTab=3), icon: const Icon(Icons.notifications_active, color: neon)),
+      IconButton(onPressed: () => setState(() => selectedTab=5), icon: const Icon(Icons.settings, color: neon)),
+    ])),
+    panel(Container(
+      width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(15),
+        gradient: const LinearGradient(colors: [Color(0xFF003817), Color(0xFF001508)]),
+      ),
+      child: const Column(children: [
+        Text('اكتشف العملات الواعدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 23)),
+        Text('بأدق المعايير وأسرع التنبيهات', style: TextStyle(color: Colors.yellow, fontWeight: FontWeight.bold, fontSize: 16)),
+      ]),
+    )),
+    panel(Column(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.verified, color: neon),
+        const SizedBox(width: 6),
+        const Text('ملخص شروط الفحص', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+        const Spacer(),
+        IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: neon)),
+      ]),
+      Text(_conditionsSummary(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, height: 1.5)),
+    ])),
+    Row(children: [
+      Expanded(child: ElevatedButton.icon(
+        onPressed: _openConditions,
+        icon: const Icon(Icons.settings),
+        label: const Text('شروط الفحص'),
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0754C8), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
+      )),
+      const SizedBox(width: 8),
+      Expanded(child: ElevatedButton.icon(
+        onPressed: loading || analyzing ? null : runFullScan,
+        icon: const Icon(Icons.search),
+        label: const Text('بدء فحص السوق'),
+        style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 17)),
+      )),
+    ]),
+    Row(children: [
+      _metric(coins.length.toString(), 'زوج مفحوص', Icons.bar_chart),
+      _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
+      _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
+      _metric(displayedCoins.length.toString(), 'عملة مطابقة', Icons.check_circle),
     ]),
     panel(Row(children: [
-      Expanded(child: Text('الأزواج: ' + coins.length.toString(), style: const TextStyle(color: Colors.white))),
-      Expanded(child: Text('العملات الصالحة: ' + displayedCoins.length.toString(), style: const TextStyle(color: Colors.white))),
+      const Icon(Icons.access_time, color: neon),
+      const SizedBox(width: 8),
+      Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: const TextStyle(color: Colors.white))),
+      if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
     ])),
-    panel(Text('آخر فحص: ' + (lastScanAt?.toString() ?? 'لم يتم الفحص بعد'), style: const TextStyle(color: Colors.white))),
-    if (loading || analyzing) const LinearProgressIndicator(),
+    if (loading || analyzing) const LinearProgressIndicator(color: neon, backgroundColor: Colors.white12),
     panel(Text(status, style: const TextStyle(color: Colors.white70))),
-    const Text('أحدث النتائج', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-    ...displayedCoins.take(3).map((c) => panel(Text(c.symbol + '  ' + c.price.toString(), style: const TextStyle(color: Colors.white)))),
-    ElevatedButton.icon(onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null, icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص')),
-    const Text('⚠️ التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', textAlign: TextAlign.center, style: TextStyle(color: Colors.amber)),
+    ElevatedButton.icon(
+      onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null,
+      icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص'),
+      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: neon), padding: const EdgeInsets.symmetric(vertical: 14)),
+    ),
+    panel(Column(children: [
+      const Text('أحدث النتائج', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+      if (displayedCoins.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: Colors.white70)))
+      else ...displayedCoins.take(3).map((c) => Row(children: [
+        Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold))),
+        Text(c.price.toString(), style: const TextStyle(color: Colors.white)),
+        const SizedBox(width: 8),
+        Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
+      ])),
+    ])),
+    const Text('⚠ التطبيق لا ينفذ الصفقات ولا يضمن الأرباح', textAlign: TextAlign.center, style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
   ]);
 
   Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
     panel(const Text('شروط الفحص', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold))),
-    panel(const Text('• أزواج Binance Spot / USDT فقط\n• السعر لا يتجاوز 1 USDT\n• حجم تداول 24 ساعة لا يقل عن 500,000 USDT\n• تحليل ICT Bullish OB على 1D و4H\n• ترتيب النتائج من الأقرب إلى الأبعد', style: TextStyle(color: Colors.white, height: 1.8))),
-    ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('اعتماد الشروط')),
+    panel(Text(_conditionsSummary(), style: const TextStyle(color: Colors.white))),
+    ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: const Text('تعديل شروط الفحص')),
+    ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('العودة إلى الرئيسية')),
   ]);
 
   Widget resultsView() => Column(children: [
-    panel(const Text('نتائج الفحص', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+    panel(Column(children: [
+      const Text('Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+      const SizedBox(height: 5),
+      Row(children: [
+        _metric(coins.length.toString(), 'عدد الأزواج', Icons.currency_exchange),
+        _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
+        _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
+        _metric(displayedCoins.length.toString(), 'العملات الصالحة', Icons.check_circle),
+      ]),
+    ])),
+    panel(Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Icon(Icons.search, color: neon),
+      const SizedBox(width: 6),
+      const Text('فحص السوق وتحليل المناطق', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+    ])),
     SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
       for (final f in [('all','جميع النتائج'),('1d','OB يومي 1D'),('4h','OB أربع ساعات 4H'),('both','الفريمين معاً')])
         Padding(padding: const EdgeInsetsDirectional.only(end: 5), child: ChoiceChip(
@@ -618,22 +932,14 @@ class _ScannerPageState extends State<ScannerPage> {
           onSelected: (_) => setState(() => resultFilter=f.$1),
         )),
     ])),
-    Expanded(child: filteredCoins.isEmpty ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70))) : ListView.builder(
-      itemCount: filteredCoins.length,
-      itemBuilder: (context, index) {
-        final c=filteredCoins[index];
-        return Card(color: const Color(0xFF042511), child: ListTile(
-          leading: CircleAvatar(backgroundColor: neon, child: Text((index+1).toString(), style: const TextStyle(color: Colors.black))),
-          title: Text(c.symbol, textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white)),
-          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('حجم 24 ساعة: ' + c.volume.toStringAsFixed(0), style: const TextStyle(color: Colors.white70)),
-            buildZoneInfo('1D', obZones1D[c.symbol], Colors.green),
-            buildZoneInfo('4H', obZones4H[c.symbol], Colors.blue),
-          ]),
-          trailing: Text(c.price.toString(), style: const TextStyle(color: Colors.white)),
-        ));
-      },
-    )),
+    Expanded(child: filteredCoins.isEmpty
+      ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: const TextStyle(color: Colors.white70)))
+      : ListView.builder(itemCount: filteredCoins.length, itemBuilder: (context, index) => _coinCard(filteredCoins[index], index))),
+    Container(
+      width: double.infinity, margin: const EdgeInsets.all(8), padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: const Color(0xFFBFF4D0), borderRadius: BorderRadius.circular(20), border: Border.all(color: neon)),
+      child: const Text('بتوفيق ان شاء الله', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF075A20), fontWeight: FontWeight.bold)),
+    ),
   ]);
 
   Widget infoView(String title, IconData icon, String message) => ListView(children: [
