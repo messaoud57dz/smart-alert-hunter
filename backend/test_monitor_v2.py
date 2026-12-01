@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from monitor_v2 import find_bullish_ob, should_scan_symbol
+from monitor_v2 import evaluate_zone_touch, find_bullish_ob, should_scan_symbol
 
 
 FIXTURE_PATH = (
@@ -64,6 +64,65 @@ class IctObParityTests(unittest.TestCase):
 
     def test_price_at_or_below_ob_top_returns_no_active_zone(self):
         self.assertIsNone(find_bullish_ob(self.candles, 1.0))
+
+
+class FirstWickTouchTests(unittest.TestCase):
+    def candle(self, minute, low, high, close):
+        return {
+            "openTime": minute * 60000,
+            "low": low,
+            "high": high,
+            "close": close,
+        }
+
+    def test_first_wick_touch_triggers_even_without_body_close_in_zone(self):
+        touched, state = evaluate_zone_touch(
+            [self.candle(1, 9.9, 10.5, 10.4)], 9.5, 10.0
+        )
+        self.assertTrue(touched)
+        self.assertFalse(state["armed"])
+
+    def test_staying_inside_zone_does_not_repeat(self):
+        previous = {
+            "zoneKey": "9.5:10", "armed": False,
+            "invalidated": False, "lastProcessedMinute": 60000,
+        }
+        touched, state = evaluate_zone_touch(
+            [self.candle(2, 9.8, 10.2, 9.9)], 9.5, 10.0, previous
+        )
+        self.assertFalse(touched)
+        self.assertFalse(state["armed"])
+
+    def test_full_exit_above_zone_rearms_then_next_touch_triggers(self):
+        previous = {
+            "zoneKey": "9.5:10", "armed": False,
+            "invalidated": False, "lastProcessedMinute": 60000,
+        }
+        candles = [
+            self.candle(2, 10.1, 10.4, 10.3),
+            self.candle(3, 9.9, 10.2, 10.0),
+        ]
+        touched, state = evaluate_zone_touch(candles, 9.5, 10.0, previous)
+        self.assertTrue(touched)
+        self.assertFalse(state["armed"])
+
+    def test_close_below_zone_low_invalidates_zone(self):
+        candles = [self.candle(1, 9.2, 10.0, 9.4)]
+        touched, state = evaluate_zone_touch(candles, 9.5, 10.0)
+        self.assertTrue(touched)
+        self.assertTrue(state["invalidated"])
+        self.assertFalse(state["armed"])
+
+    def test_same_zone_does_not_reprocess_old_minute_candles(self):
+        previous = {
+            "zoneKey": "9.5:10", "armed": True,
+            "invalidated": False, "lastProcessedMinute": 60000,
+        }
+        touched, _ = evaluate_zone_touch(
+            [self.candle(1, 9.8, 10.1, 9.9)], 9.5, 10.0, previous
+        )
+        self.assertFalse(touched)
+
 
 
 if __name__ == "__main__":
