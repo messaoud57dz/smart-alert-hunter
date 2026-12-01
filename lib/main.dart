@@ -261,6 +261,16 @@ class _ScannerPageState extends State<ScannerPage> {
   Future<void> _restoreSavedScan() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final savedHistory = prefs.getStringList('smart_alert_hunter_scan_history') ?? <String>[];
+      final restoredHistory = <Map<String, dynamic>>[];
+      for (final entry in savedHistory) {
+        try {
+          restoredHistory.add(Map<String, dynamic>.from(jsonDecode(entry) as Map));
+        } catch (_) {
+          // تجاهل سجل تالف دون التأثير على بقية السجلات.
+        }
+      }
+      if (mounted) setState(() => scanHistory = restoredHistory);
       final raw = prefs.getString('smart_alert_hunter_latest_scan');
       if (raw == null) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
@@ -329,6 +339,37 @@ class _ScannerPageState extends State<ScannerPage> {
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
       }));
+
+      final history = prefs.getStringList('smart_alert_hunter_scan_history') ?? <String>[];
+      final snapshot = <String, dynamic>{
+        'scannedAt': lastScanAt?.toIso8601String(),
+        'totalPairs': coins.length,
+        'valid1D': obZones1D.values.where(isValidZone).length,
+        'valid4H': obZones4H.values.where(isValidZone).length,
+        'validCoins': displayedCoins.length,
+        'coins': displayedCoins.take(100).map((coin) {
+          final daily = obZones1D[coin.symbol];
+          final four = obZones4H[coin.symbol];
+          Map<String, dynamic>? zoneData(ObZone? zone) => zone == null ? null : {
+            'low': zone.low, 'high': zone.high, 'distance': zone.distance, 'breaker': zone.breaker,
+          };
+          return {
+            'symbol': coin.symbol,
+            'price': coin.price,
+            'volume': coin.volume,
+            'ob1d': zoneData(daily),
+            'ob4h': zoneData(four),
+          };
+        }).toList(),
+      };
+      // لا نحفظ عمليتي فحص متتاليتين بنفس الطابع الزمني.
+      if (history.isEmpty || history.first != jsonEncode(snapshot)) {
+        history.insert(0, jsonEncode(snapshot));
+      }
+      if (history.length > 30) history.removeRange(30, history.length);
+      await prefs.setStringList('smart_alert_hunter_scan_history', history);
+      scanHistory = history.map((entry) => Map<String, dynamic>.from(jsonDecode(entry) as Map)).toList();
+      if (mounted) setState(() {});
       await _syncCloudSettings();
     } catch (_) {
       // لا نوقف الفحص إذا تعذر الحفظ المحلي أو مزامنة Firebase.
@@ -339,6 +380,11 @@ class _ScannerPageState extends State<ScannerPage> {
   bool hasAnalysisRun = false;
   int selectedTab = 0;
   String resultFilter = 'all';
+  String reportSearch = '';
+  String reportFrameFilter = 'all';
+  String reportPeriodFilter = 'all';
+  List<Map<String, dynamic>> scanHistory = <Map<String, dynamic>>[];
+
   double? _distanceForFilter(Coin coin) {
     final daily = obZones1D[coin.symbol];
     final four = obZones4H[coin.symbol];
@@ -1305,16 +1351,173 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(const Text('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.', style: TextStyle(color: Colors.amber))),
   ]);
 
+  List<Coin> get filteredReportCoins {
+    final query = reportSearch.trim().toUpperCase();
+    return displayedCoins.where((coin) {
+      if (query.isNotEmpty && !coin.symbol.toUpperCase().contains(query)) return false;
+      final daily = isValidZone(obZones1D[coin.symbol]);
+      final four = isValidZone(obZones4H[coin.symbol]);
+      if (reportFrameFilter == '1d' && !daily) return false;
+      if (reportFrameFilter == '4h' && !four) return false;
+      if (reportFrameFilter == 'both' && !(daily && four)) return false;
+      return true;
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get filteredReportHistory {
+    final now = DateTime.now();
+    final query = reportSearch.trim().toUpperCase();
+    return scanHistory.where((record) {
+      final rawDate = record['scannedAt'] as String?;
+      final date = rawDate == null ? null : DateTime.tryParse(rawDate);
+      if (reportPeriodFilter != 'all' && date != null) {
+        final days = reportPeriodFilter == '7d' ? 7 : 30;
+        if (now.difference(date).inDays > days) return false;
+      }
+      final savedCoins = (record['coins'] as List<dynamic>? ?? <dynamic>[])
+          .whereType<Map>()
+          .toList();
+      if (query.isNotEmpty && !savedCoins.any((coin) =>
+          (coin['symbol']?.toString() ?? '').toUpperCase().contains(query))) {
+        return false;
+      }
+      if (reportFrameFilter != 'all') {
+        final matchesFrame = savedCoins.any((coin) {
+          final daily = coin['ob1d'] != null;
+          final four = coin['ob4h'] != null;
+          if (reportFrameFilter == '1d') return daily;
+          if (reportFrameFilter == '4h') return four;
+          return daily && four;
+        });
+        if (!matchesFrame) return false;
+      }
+      return true;
+    }).toList();
+  }
+
+  String _csvCell(Object? value) {
+    final text = value?.toString() ?? '';
+    return '"${text.replaceAll('"', '""')}"';
+  }
+
+  Future<void> _copyReportCsv() async {
+    final rows = <List<Object?>>[
+      ['Symbol', 'Price', 'Volume24hUSDT', 'OB1D_Low', 'OB1D_High', 'OB1D_DistancePercent', 'OB4H_Low', 'OB4H_High', 'OB4H_DistancePercent'],
+    ];
+    for (final coin in filteredReportCoins) {
+      final daily = obZones1D[coin.symbol];
+      final four = obZones4H[coin.symbol];
+      rows.add([
+        coin.symbol, coin.price, coin.volume,
+        daily?.low, daily?.high, daily?.distance,
+        four?.low, four?.high, four?.distance,
+      ]);
+    }
+    final csv = rows.map((row) => row.map(_csvCell).join(',')).join('\\r\\n');
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_tr('تم نسخ التقرير بصيغة CSV','Rapport CSV copié','CSV report copied'))),
+    );
+  }
+
+  String _reportDateLabel(Object? value) {
+    final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;
+    if (date == null) return 'وقت غير معروف';
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
     panel(Text(_tr('التقارير','Rapports','Reports'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    TextField(
+      style: TextStyle(color: primaryText),
+      decoration: InputDecoration(
+        hintText: _tr('ابحث عن عملة مثل BTCUSDT','Rechercher une paire, ex. BTCUSDT','Search a coin, e.g. BTCUSDT'),
+        hintStyle: TextStyle(color: secondaryText),
+        prefixIcon: Icon(Icons.search, color: neon),
+        filled: true,
+        fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      onChanged: (value) => setState(() => reportSearch = value),
+    ),
+    const SizedBox(height: 8),
+    Wrap(spacing: 6, children: [
+      for (final frame in [('all', 'كل الفريمات'), ('1d', '1D'), ('4h', '4H'), ('both', 'الفريمين')])
+        ChoiceChip(
+          label: Text(frame.$2),
+          selected: reportFrameFilter == frame.$1,
+          onSelected: (_) => setState(() => reportFrameFilter = frame.$1),
+          selectedColor: neon,
+          backgroundColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+          labelStyle: TextStyle(color: reportFrameFilter == frame.$1 ? Colors.black : primaryText),
+          visualDensity: VisualDensity.compact,
+        ),
+    ]),
+    Wrap(spacing: 6, children: [
+      for (final period in [('all', 'كل الفترات'), ('7d', '7 أيام'), ('30d', '30 يوماً')])
+        ChoiceChip(
+          label: Text(period.$2),
+          selected: reportPeriodFilter == period.$1,
+          onSelected: (_) => setState(() => reportPeriodFilter = period.$1),
+          selectedColor: neon,
+          backgroundColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+          labelStyle: TextStyle(color: reportPeriodFilter == period.$1 ? Colors.black : primaryText),
+          visualDensity: VisualDensity.compact,
+        ),
+    ]),
     panel(Row(children: [
       Expanded(child: _reportMetric('الأزواج المفحوصة', coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
       Expanded(child: _reportMetric('OB 4H', obZones4H.values.where(isValidZone).length.toString())),
     ])),
-    panel(_reportMetric('العملات ذات مناطق صالحة', displayedCoins.length.toString())),
-    panel(Text('آخر فحص: ' + (lastScanAt?.toString() ?? 'لا يوجد سجل بعد'), style: TextStyle(color: secondaryText))),
-    if (displayedCoins.isNotEmpty) ...displayedCoins.take(10).map((c) => panel(Text(c.symbol + '  |  ' + c.price.toString() + '  |  ' + c.volume.toStringAsFixed(0) + ' USDT', style: TextStyle(color: primaryText)))),
+    panel(Row(children: [
+      Expanded(child: _reportMetric('عملات بمناطق صالحة', displayedCoins.length.toString())),
+      Expanded(child: _reportMetric('عمليات الفحص المحفوظة', scanHistory.length.toString())),
+    ])),
+    panel(Text('آخر فحص: ${_reportDateLabel(lastScanAt?.toIso8601String())}', style: TextStyle(color: secondaryText))),
+    Row(children: [
+      Expanded(child: ElevatedButton.icon(
+        onPressed: filteredReportCoins.isEmpty ? null : _copyReportCsv,
+        icon: const Icon(Icons.file_download),
+        label: Text(_tr('نسخ CSV','Copier CSV','Copy CSV')),
+        style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black),
+      )),
+    ]),
+    panel(Text(_tr('نتائج الفحص الحالية','Résultats actuels','Current scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+    if (filteredReportCoins.isEmpty)
+      Padding(padding: const EdgeInsets.all(12), child: Text('لا توجد عملات تطابق البحث والفلاتر.', style: TextStyle(color: secondaryText)))
+    else
+      ...filteredReportCoins.take(50).map((coin) => panel(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+          Text('${coin.price} USDT  |  حجم 24h: ${coin.volume.toStringAsFixed(0)} USDT', style: TextStyle(color: secondaryText)),
+          Text('OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%  |  OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
+        ],
+      ))),
+    panel(Text(_tr('سجل الفحوصات السابقة','Historique des analyses','Previous scan history'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+    if (filteredReportHistory.isEmpty)
+      Padding(padding: const EdgeInsets.all(12), child: Text('لا توجد فحوصات محفوظة ضمن هذه الفلاتر.', style: TextStyle(color: secondaryText)))
+    else
+      ...filteredReportHistory.map((record) {
+        final savedCoins = (record['coins'] as List<dynamic>? ?? <dynamic>[]);
+        return panel(ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          collapsedIconColor: neon,
+          iconColor: neon,
+          title: Text(_reportDateLabel(record['scannedAt']), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+          subtitle: Text('الأزواج: ${record['totalPairs'] ?? 0} | OB 1D: ${record['valid1D'] ?? 0} | OB 4H: ${record['valid4H'] ?? 0} | فرص: ${record['validCoins'] ?? 0}', style: TextStyle(color: secondaryText, fontSize: 11)),
+          children: savedCoins.whereType<Map>().where((coin) {
+            final query = reportSearch.trim().toUpperCase();
+            return query.isEmpty || (coin['symbol']?.toString() ?? '').toUpperCase().contains(query);
+          }).take(50).map((coin) => ListTile(
+            dense: true,
+            title: Text(coin['symbol']?.toString() ?? '', style: TextStyle(color: primaryText)),
+            subtitle: Text('السعر: ${coin['price']} | حجم 24h: ${coin['volume']} USDT', style: TextStyle(color: secondaryText)),
+          )).toList(),
+        ));
+      }),
   ]);
 
   Widget _reportMetric(String title, String value) => Column(children: [
