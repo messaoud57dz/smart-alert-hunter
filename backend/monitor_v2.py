@@ -280,6 +280,11 @@ def is_invalid_registration_token_error(error):
     return code == "UNREGISTERED" or (code == "NOT_FOUND" and status == 404)
 
 
+def device_ids_from_tokens(device_tokens):
+    """Return device IDs from (device_id, token, document_reference) tuples."""
+    return {device_id for device_id, _, _ in device_tokens}
+
+
 def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
     delivered_ids = set(pending.get("deliveredDeviceIds") or [])
     unsent_devices = [
@@ -323,7 +328,7 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
         for index, item in enumerate(response.responses) if item.success
     }
     delivered_ids.update(successful_ids)
-    all_device_ids = {device_id for device_id, _ in device_tokens}
+    all_device_ids = device_ids_from_tokens(device_tokens)
     if all_device_ids.issubset(delivered_ids):
         state_ref.set({
             "pendingAlert": firestore.DELETE_FIELD,

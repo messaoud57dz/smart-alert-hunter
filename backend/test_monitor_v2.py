@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, is_invalid_registration_token_error, should_scan_symbol)
+from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, is_invalid_registration_token_error, device_ids_from_tokens, should_scan_symbol)
 
 
 FIXTURE_PATH = (
@@ -165,6 +165,18 @@ class InvalidFcmTokenTests(unittest.TestCase):
     def test_sender_id_mismatch_is_not_retired(self):
         error = SimpleNamespace(code="SENDER_ID_MISMATCH", http_response=None)
         self.assertFalse(is_invalid_registration_token_error(error))
+
+
+class FcmDeviceTupleTests(unittest.TestCase):
+    def test_device_ids_accept_three_field_device_token_records(self):
+        records = [
+            ("device-a", "token-a", object()),
+            ("device-b", "token-b", object()),
+        ]
+        self.assertEqual(device_ids_from_tokens(records), {"device-a", "device-b"})
+
+    def test_empty_device_list_returns_empty_set(self):
+        self.assertEqual(device_ids_from_tokens([]), set())
 
 
 if __name__ == "__main__":
