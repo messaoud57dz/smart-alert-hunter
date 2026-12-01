@@ -8,7 +8,7 @@ on:
   schedule:
     # Schedule registration refresh test; timing and behavior are unchanged.
     # GitHub scheduled workflows use UTC and may start a few minutes late.
-    - cron: "*/5 * * * *"
+    - cron: "2-59/5 * * * *"
 
 permissions:
   contents: read
