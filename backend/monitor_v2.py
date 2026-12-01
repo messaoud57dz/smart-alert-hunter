@@ -225,11 +225,32 @@ def state_id(symbol, timeframe):
     return hashlib.sha256(f"{symbol}:{timeframe}".encode()).hexdigest()[:40]
 
 
+def log_multicast_result(symbol, timeframe, response, tokens):
+    """Log FCM delivery counts and per-token errors without exposing tokens."""
+    log(
+        f"{symbol} {timeframe}: FCM result "
+        f"{response.success_count} succeeded, {response.failure_count} failed "
+        f"across {len(tokens)} active token(s)"
+    )
+    for index, item in enumerate(response.responses, start=1):
+        if item.success:
+            continue
+        error = item.exception
+        error_type = type(error).__name__ if error is not None else "UnknownError"
+        error_code = getattr(error, "code", None) or "unavailable"
+        error_message = str(error) if error is not None else "No exception details"
+        log(
+            f"{symbol} {timeframe}: FCM token #{index} rejected: "
+            f"{error_type}, code={error_code}, message={error_message}"
+        )
+
+
 def send_user_alerts(db, user_ref, symbols, market, filters):
     devices = list(user_ref.collection("devices").where("active", "==", True).stream())
     tokens = [d.to_dict().get("fcmToken") for d in devices
               if d.to_dict().get("fcmToken")]
     if not tokens:
+        log(f"No active FCM device tokens for user {user_ref.id}; no push attempted.")
         return 0
 
     sent = 0
@@ -239,6 +260,7 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
         try:
             result = scan_symbol(symbol, market, filters)
             if not result:
+                log(f"{symbol}: no qualifying active OB/proximity result; no push attempted.")
                 continue
 
             sid = state_id(symbol, result["timeframe"])
@@ -289,6 +311,7 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 )
             )
             sent += response.success_count
+            log_multicast_result(symbol, result["timeframe"], response, tokens)
             state_ref.set({
                 "symbol": symbol,
                 "timeframe": result["timeframe"],
@@ -297,7 +320,6 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 "lastCheckedAt": firestore.SERVER_TIMESTAMP,
                 "lastSentAt": firestore.SERVER_TIMESTAMP if response.success_count else None,
             }, merge=True)
-            log(f"{symbol} {result['timeframe']}: {response.success_count} push sent")
         except Exception as error:
             log(f"Skipped {symbol}: {error}")
         time.sleep(0.15)
