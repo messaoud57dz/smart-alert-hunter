@@ -1,8 +1,9 @@
 import json
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
-from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, should_scan_symbol)
+from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, is_invalid_registration_token_error, should_scan_symbol)
 
 
 FIXTURE_PATH = (
@@ -142,6 +143,28 @@ class FirstWickTouchTests(unittest.TestCase):
         self.assertTrue(touched)
         self.assertEqual(state["lastProcessedMinute"], 26 * 60000)
 
+
+
+class InvalidFcmTokenTests(unittest.TestCase):
+    def test_unregistered_token_is_retired(self):
+        error = SimpleNamespace(code="UNREGISTERED", http_response=None)
+        self.assertTrue(is_invalid_registration_token_error(error))
+
+    def test_not_found_404_token_is_retired(self):
+        error = SimpleNamespace(
+            code="NOT_FOUND", http_response=SimpleNamespace(status_code=404)
+        )
+        self.assertTrue(is_invalid_registration_token_error(error))
+
+    def test_not_found_without_404_status_is_not_retired(self):
+        error = SimpleNamespace(
+            code="NOT_FOUND", http_response=SimpleNamespace(status_code=503)
+        )
+        self.assertFalse(is_invalid_registration_token_error(error))
+
+    def test_sender_id_mismatch_is_not_retired(self):
+        error = SimpleNamespace(code="SENDER_ID_MISMATCH", http_response=None)
+        self.assertFalse(is_invalid_registration_token_error(error))
 
 
 if __name__ == "__main__":
