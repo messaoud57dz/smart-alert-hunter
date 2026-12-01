@@ -15,6 +15,7 @@ on:
       - main
     paths:
       - "backend/monitor_v2.py"
+      - "backend/test_monitor_v2.py"
       - "backend/send_test_notification.py"
       - "backend/requirements-monitor.txt"
       - ".github/workflows/monitor-validation.yml"
