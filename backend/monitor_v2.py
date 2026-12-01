@@ -167,11 +167,11 @@ def should_scan_symbol(symbol, market, filters):
         return False
 
     max_price = filters.get("maxPrice", 1.0)
-    max_volume = filters.get("maxVolume", 5000000)
+    min_volume = filters.get("minVolume", 500000)
     if max_price is not None and price > float(max_price):
         return False
-    # Mirrors the current V2 Dart scan() comparison (volume <= maxVolume).
-    if max_volume is not None and row["volume"] > float(max_volume):
+    # The approved V2 liquidity rule is a 24-hour quote-volume floor.
+    if min_volume is not None and row["volume"] < float(min_volume):
         return False
     return True
 
