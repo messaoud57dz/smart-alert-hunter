@@ -28,7 +28,16 @@ The mobile app can write only its own `users/{uid}` settings and `devices/{devic
 
 **Never commit the service-account JSON, paste it into chat, or put it in the Flutter app.** If a key is exposed, revoke it in Google Cloud IAM and create a replacement.
 
-## 4. Run the background monitor
+## 4. Test FCM sending through GitHub Actions
+
+1. Install and open the APK built from branch `feature/firebase-background-alerts` while the phone is online. This registers the FCM token in Firestore.
+2. Confirm that this is the only active device token registered in this Firebase project for the smoke test. The test intentionally refuses to send if it finds zero or more than one active token.
+3. After this pull request is merged into the default branch, open **GitHub → Actions → Test FCM Admin SDK notification → Run workflow**.
+4. A successful run sends one test notification through the Admin SDK to the single active device and prints the Firebase message ID in the workflow log.
+
+This is a manual smoke test only. It does not run on a schedule, modify Firestore data, or change the app's scan settings.
+
+## 5. Run the background monitor
 
 1. Confirm GitHub Actions is enabled for the repository.
 2. Install the APK built from branch `feature/firebase-background-alerts`.
