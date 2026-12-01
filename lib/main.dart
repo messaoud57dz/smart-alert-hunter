@@ -180,7 +180,7 @@ class _ScannerPageState extends State<ScannerPage> {
         'pairMode': pairMode,
         'customSymbol': customSymbol,
         'maxPrice': maxPrice,
-        'maxVolume': maxVolume,
+        'minVolume': minVolume,
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
@@ -274,7 +274,7 @@ class _ScannerPageState extends State<ScannerPage> {
         pairMode = data['pairMode'] as String? ?? pairMode;
         customSymbol = data['customSymbol'] as String? ?? customSymbol;
         maxPrice = (data['maxPrice'] as num?)?.toDouble();
-        maxVolume = (data['maxVolume'] as num?)?.toDouble();
+        minVolume = (data['minVolume'] as num?)?.toDouble();
         analysisMode = data['analysisMode'] as String? ?? analysisMode;
         proximityPercent = (data['proximityPercent'] as num?)?.toDouble();
         proximityTarget = data['proximityTarget'] as String? ?? proximityTarget;
@@ -301,7 +301,7 @@ class _ScannerPageState extends State<ScannerPage> {
         'pairMode': pairMode,
         'customSymbol': customSymbol,
         'maxPrice': maxPrice,
-        'maxVolume': maxVolume,
+        'minVolume': minVolume,
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
@@ -348,7 +348,7 @@ class _ScannerPageState extends State<ScannerPage> {
   String pairMode = 'usdt';
   String customSymbol = '';
   double? maxPrice = 1.0;
-  double? maxVolume = 5000000;
+  double? minVolume = 500000;
   String analysisMode = 'both'; // both, 1d, 4h
   double? proximityPercent = 5.0;
   String proximityTarget = '1d'; // 1d, 4h, both
@@ -479,7 +479,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 ? symbol.toUpperCase() == customSymbol.trim().toUpperCase()
                 : symbol.endsWith('USDT');
         final priceAllowed = maxPrice == null || price <= maxPrice!;
-        final volumeAllowed = maxVolume == null || volume <= maxVolume!;
+        final volumeAllowed = minVolume == null || volume >= minVolume!;
         if (price > 0 && pairAllowed && priceAllowed && volumeAllowed) {
           found.add(Coin(symbol, price, volume));
         }
@@ -885,13 +885,13 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   String _priceText(double? value) => value == null ? 'بدون حد' : value.toString();
-  String _volumeText(double? value) => value == null ? 'بدون حد أعلى' : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
+  String _volumeText(double? value) => value == null ? 'بدون حد أدنى' : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
 
   String _conditionsSummary() {
     final pairs = pairMode == 'all' ? 'جميع الأزواج' : pairMode == 'custom' ? customSymbol : 'أزواج USDT';
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
     final target = proximityTarget == '1d' ? 'OB يومي 1D' : proximityTarget == '4h' ? 'OB أربع ساعات 4H' : 'إحدى المنطقتين 1D أو 4H';
-    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
+    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≥ ${_volumeText(minVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
   }
 
   Future<void> _copy(String value) async {
@@ -1033,7 +1033,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
   void _openConditions() {
     final customPriceController = TextEditingController(text: maxPrice?.toString() ?? '');
-    final customVolumeController = TextEditingController(text: maxVolume?.toStringAsFixed(0) ?? '');
+    final customVolumeController = TextEditingController(text: minVolume?.toStringAsFixed(0) ?? '');
     final symbolController = TextEditingController(text: customSymbol);
     final customDistanceController = TextEditingController(text: proximityPercent?.toString() ?? '');
     showModalBottomSheet(
@@ -1091,12 +1091,12 @@ class _ScannerPageState extends State<ScannerPage> {
                 TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
               ]), Icons.attach_money),
               section('3. حجم التداول خلال 24 ساعة', Column(children: [
-                choice('≤ 500,000 USDT', 500000.0, maxVolume, (v) => maxVolume=v),
-                choice('≤ 1,000,000 USDT', 1000000.0, maxVolume, (v) => maxVolume=v),
-                choice('≤ 5,000,000 USDT', 5000000.0, maxVolume, (v) => maxVolume=v),
-                choice('≤ 10,000,000 USDT', 10000000.0, maxVolume, (v) => maxVolume=v),
-                choice('بدون حد أعلى', null, maxVolume, (v) => maxVolume=v),
-                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أقصى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxVolume=n; setSheet((){}); setState((){});} }),
+                choice('≥ 500,000 USDT', 500000.0, minVolume, (v) => minVolume=v),
+                choice('≥ 1,000,000 USDT', 1000000.0, minVolume, (v) => minVolume=v),
+                choice('≥ 5,000,000 USDT', 5000000.0, minVolume, (v) => minVolume=v),
+                choice('≥ 10,000,000 USDT', 10000000.0, minVolume, (v) => minVolume=v),
+                choice('بدون حد أعلى', null, minVolume, (v) => minVolume=v),
+                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أدنى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
@@ -1117,7 +1117,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
               )),
