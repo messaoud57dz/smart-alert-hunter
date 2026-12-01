@@ -198,6 +198,8 @@ def scan_symbol(symbol, market, filters):
 
     target = filters.get("proximityTarget", "1d")
     threshold = filters.get("proximityPercent", 5.0)
+    if threshold is None:
+        return None
 
     selected = []
     if target in ("1d", "both") and "1d" in zones:
@@ -215,9 +217,7 @@ def scan_symbol(symbol, market, filters):
         "zoneLow": zone["low"],
         "zoneHigh": zone["high"],
         "distancePercent": zone["distance"],
-        # A null threshold means proximity filtering is disabled, not that
-        # the selected valid OB zone should be suppressed.
-        "isNear": threshold is None or zone["distance"] <= float(threshold),
+        "isNear": zone["distance"] <= float(threshold),
     }
 
 
