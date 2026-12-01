@@ -271,10 +271,19 @@ def evaluate_zone_touch(minute_candles, zone_low, zone_high, previous_state=None
 
 
 
+
+def is_invalid_registration_token_error(error):
+    """Only retire a token when FCM explicitly reports it as unregistered."""
+    code = str(getattr(error, "code", "")).upper()
+    response = getattr(error, "http_response", None)
+    status = getattr(response, "status_code", None)
+    return code == "UNREGISTERED" or (code == "NOT_FOUND" and status == 404)
+
+
 def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
     delivered_ids = set(pending.get("deliveredDeviceIds") or [])
     unsent_devices = [
-        (device_id, token) for device_id, token in device_tokens
+        (device_id, token, device_ref) for device_id, token, device_ref in device_tokens
         if device_id not in delivered_ids
     ]
     if not unsent_devices:
@@ -291,7 +300,7 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
         f'المنطقة: {pending["zoneLow"]:.8g} – {pending["zoneHigh"]:.8g}).'
     )
     message = messaging.MulticastMessage(
-        tokens=[token for _, token in unsent_devices],
+        tokens=[token for _, token, _ in unsent_devices],
         notification=messaging.Notification(title=title, body=body),
         data={
             "screen": "alerts",
@@ -327,21 +336,36 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
                 "deliveredDeviceIds": sorted(delivered_ids),
             },
         }, merge=True)
-    failed = [
-        str(item.exception.code) if item.exception else "unknown"
-        for index, item in enumerate(response.responses) if not item.success
-    ]
+    failed = []
+    retired = 0
+    for index, item in enumerate(response.responses):
+        if item.success:
+            continue
+        error = item.exception
+        code = str(getattr(error, "code", "unknown")) if error else "unknown"
+        failed.append(code)
+        if error and is_invalid_registration_token_error(error):
+            device_ref = unsent_devices[index][2]
+            device_ref.set({
+                "active": False,
+                "fcmToken": firestore.DELETE_FIELD,
+                "tokenInvalidAt": firestore.SERVER_TIMESTAMP,
+                "tokenErrorCode": code,
+            }, merge=True)
+            retired += 1
     log(f"{symbol} {pending['timeframe']}: "
         f"{response.success_count}/{len(unsent_devices)} first-touch push sent")
     if failed:
         log(f"{symbol} {pending['timeframe']}: FCM delivery failures: {', '.join(failed)}")
+    if retired:
+        log(f"{symbol} {pending['timeframe']}: retired {retired} confirmed invalid FCM token(s)")
     return response.success_count
 
 
 def send_user_alerts(db, user_ref, symbols, market, filters):
     devices = list(user_ref.collection("devices").where("active", "==", True).stream())
     device_tokens = [
-        (device.id, device.to_dict().get("fcmToken"))
+        (device.id, device.to_dict().get("fcmToken"), device.reference)
         for device in devices if device.to_dict().get("fcmToken")
     ]
     if not device_tokens:
