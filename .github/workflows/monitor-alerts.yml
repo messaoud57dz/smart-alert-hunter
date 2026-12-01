@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     # GitHub scheduled workflows use UTC and may start a few minutes late.
-    - cron: "*/15 * * * *"
+    - cron: "*/5 * * * *"
 
 permissions:
   contents: read
