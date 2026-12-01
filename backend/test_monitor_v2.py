@@ -123,6 +123,13 @@ class FirstWickTouchTests(unittest.TestCase):
         )
         self.assertFalse(touched)
 
+    def test_new_zone_checks_entire_available_minute_window(self):
+        candles = [self.candle(i, 10.2, 10.5, 10.3) for i in range(1, 26)]
+        candles.append(self.candle(26, 9.9, 10.2, 10.1))
+        touched, state = evaluate_zone_touch(candles, 9.5, 10.0)
+        self.assertTrue(touched)
+        self.assertEqual(state["lastProcessedMinute"], 26 * 60000)
+
 
 
 if __name__ == "__main__":
