@@ -239,7 +239,9 @@ def evaluate_zone_touch(minute_candles, zone_low, zone_high, previous_state=None
         armed = True
         invalidated = False
         last_processed = -1
-        candles = minute_candles[-5:]
+        # Inspect the full retained minute window on first observation to avoid
+        # skipping a touch that occurred earlier between scheduled monitor runs.
+        candles = minute_candles
 
     touched = False
     for candle in candles:
@@ -270,9 +272,12 @@ def evaluate_zone_touch(minute_candles, zone_low, zone_high, previous_state=None
 
 def send_user_alerts(db, user_ref, symbols, market, filters):
     devices = list(user_ref.collection("devices").where("active", "==", True).stream())
-    tokens = [d.to_dict().get("fcmToken") for d in devices
-              if d.to_dict().get("fcmToken")]
-    if not tokens:
+    device_tokens = [
+        (device.id, device.to_dict().get("fcmToken"))
+        for device in devices if device.to_dict().get("fcmToken")
+    ]
+    if not device_tokens:
+        log(f"{user_ref.id}: no active FCM device tokens")
         return 0
 
     sent = 0
@@ -292,26 +297,58 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 result["touchCandles"], result["zoneLow"], result["zoneHigh"],
                 previous_data,
             )
-            if not touched:
+
+            # Save the event before sending. Failed FCM sends remain pending and
+            # are retried on the next monitor run, without losing the touch.
+            pending = previous_data.get("pendingAlert")
+            if touched and not pending:
+                pending = {
+                    "zoneKey": next_state["zoneKey"],
+                    "touchMinute": next_state["lastProcessedMinute"],
+                    "priceAtDetection": result["price"],
+                    "zoneLow": result["zoneLow"],
+                    "zoneHigh": result["zoneHigh"],
+                    "timeframe": result["timeframe"],
+                    "deliveredDeviceIds": [],
+                }
+            state_ref.set({
+                "symbol": symbol,
+                "timeframe": result["timeframe"],
+                **next_state,
+                "pendingAlert": pending,
+                "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+            }, merge=True)
+
+            if not pending:
+                continue
+
+            delivered_ids = set(pending.get("deliveredDeviceIds") or [])
+            unsent_devices = [
+                (device_id, token) for device_id, token in device_tokens
+                if device_id not in delivered_ids
+            ]
+            if not unsent_devices:
                 state_ref.set({
-                    "symbol": symbol, "timeframe": result["timeframe"],
-                    **next_state, "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                    "pendingAlert": firestore.DELETE_FIELD,
+                    "lastSentAt": firestore.SERVER_TIMESTAMP,
                 }, merge=True)
                 continue
 
             title = f"Smart Alert Hunter — {symbol}"
             body = (
-                f'تم لمس منطقة ICT Bullish OB على {result["timeframe"].upper()} '
-                f'(السعر: {result["price"]:.8g}، '
-                f'المنطقة: {result["zoneLow"]:.8g} – {result["zoneHigh"]:.8g}).'
+                f'تم لمس منطقة ICT Bullish OB على {pending["timeframe"].upper()} '
+                f'(السعر: {pending["priceAtDetection"]:.8g}، '
+                f'المنطقة: {pending["zoneLow"]:.8g} – {pending["zoneHigh"]:.8g}).'
             )
-            message = messaging.Message(
+            message = messaging.MulticastMessage(
+                tokens=[token for _, token in unsent_devices],
                 notification=messaging.Notification(title=title, body=body),
                 data={
-                    "screen": "alerts", "symbol": symbol,
-                    "timeframe": result["timeframe"],
-                    "zoneLow": str(result["zoneLow"]),
-                    "zoneHigh": str(result["zoneHigh"]),
+                    "screen": "alerts",
+                    "symbol": symbol,
+                    "timeframe": pending["timeframe"],
+                    "zoneLow": str(pending["zoneLow"]),
+                    "zoneHigh": str(pending["zoneHigh"]),
                     "alertType": "order_block_first_touch",
                 },
                 android=messaging.AndroidConfig(
@@ -321,21 +358,26 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                     ),
                 ),
             )
-            response = messaging.send_each_for_multicast(
-                messaging.MulticastMessage(
-                    tokens=tokens, notification=message.notification,
-                    data=message.data, android=message.android,
-                )
-            )
+            response = messaging.send_each_for_multicast(message)
+            successful_ids = {
+                unsent_devices[index][0]
+                for index, item in enumerate(response.responses) if item.success
+            }
+            delivered_ids.update(successful_ids)
             sent += response.success_count
-            if response.success_count:
+            all_device_ids = {device_id for device_id, _ in device_tokens}
+            if all_device_ids.issubset(delivered_ids):
                 state_ref.set({
-                    "symbol": symbol, "timeframe": result["timeframe"],
-                    **next_state, "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                    "pendingAlert": firestore.DELETE_FIELD,
                     "lastSentAt": firestore.SERVER_TIMESTAMP,
                 }, merge=True)
-            log(f'{symbol} {result["timeframe"]}: '
-                f'{response.success_count} first-touch push sent')
+            else:
+                state_ref.set({
+                    "pendingAlert.deliveredDeviceIds": sorted(delivered_ids),
+                }, merge=True)
+
+            log(f"{symbol} {result['timeframe']}: "
+                f"{response.success_count}/{len(unsent_devices)} first-touch push sent")
         except Exception as error:
             log(f"Skipped {symbol}: {error}")
         time.sleep(0.15)
