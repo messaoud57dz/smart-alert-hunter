@@ -166,7 +166,7 @@ def should_scan_symbol(symbol, market, filters):
     if pair_mode == "custom" and symbol.upper() != custom_symbol:
         return False
 
-    max_price = filters.get("maxPrice", 1.0)
+    max_price = filters.get("maxPrice", 2.0)
     min_volume = filters.get("minVolume", 500000)
     if max_price is not None and price > float(max_price):
         return False
