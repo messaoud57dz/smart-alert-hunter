@@ -274,7 +274,9 @@ class _ScannerPageState extends State<ScannerPage> {
         pairMode = data['pairMode'] as String? ?? pairMode;
         customSymbol = data['customSymbol'] as String? ?? customSymbol;
         maxPrice = (data['maxPrice'] as num?)?.toDouble();
-        minVolume = (data['minVolume'] as num?)?.toDouble();
+        if (data.containsKey('minVolume')) {
+          minVolume = (data['minVolume'] as num?)?.toDouble();
+        }
         analysisMode = data['analysisMode'] as String? ?? analysisMode;
         proximityPercent = (data['proximityPercent'] as num?)?.toDouble();
         proximityTarget = data['proximityTarget'] as String? ?? proximityTarget;
