@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,12 @@ class FirebaseCloudSyncService {
 
   static String? _uid;
   static String? _deviceId;
+
+  // Use the existing named Firestore database configured in this project.
+  static FirebaseFirestore get _firestore => FirebaseFirestore.instanceFor(
+        app: Firebase.app(),
+        databaseId: 'default',
+      );
 
   static Future<void> initialize() async {
     try {
@@ -48,7 +55,7 @@ class FirebaseCloudSyncService {
     final deviceId = _deviceId;
     if (uid == null || deviceId == null || token == null || token.isEmpty) return;
 
-    await FirebaseFirestore.instance
+    await _firestore
         .collection('users')
         .doc(uid)
         .collection('devices')
@@ -70,7 +77,7 @@ class FirebaseCloudSyncService {
     if (uid == null) return;
 
     try {
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+      await _firestore.collection('users').doc(uid).set({
         'continuousObMonitoringEnabled': continuousMonitoringEnabled,
         'enabledAlertSymbols': enabledSymbols.toSet().toList()..sort(),
         'filters': filters,
