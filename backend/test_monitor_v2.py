@@ -2,12 +2,43 @@ import json
 import unittest
 from pathlib import Path
 
-from monitor_v2 import find_bullish_ob, should_scan_symbol
+from monitor_v2 import find_bullish_ob, log_multicast_result, should_scan_symbol
+from contextlib import redirect_stdout
+from io import StringIO
+from types import SimpleNamespace
 
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[1] / "test" / "fixtures" / "ict_ob_parity.json"
 )
+
+
+
+class FcmDiagnosticsTests(unittest.TestCase):
+    def test_logs_counts_and_rejected_token_without_exposing_token(self):
+        response = SimpleNamespace(
+            success_count=1,
+            failure_count=1,
+            responses=[
+                SimpleNamespace(success=True, exception=None),
+                SimpleNamespace(
+                    success=False,
+                    exception=ValueError("Requested entity was not found"),
+                ),
+            ],
+        )
+        output = StringIO()
+        with redirect_stdout(output):
+            log_multicast_result(
+                "TESTUSDT", "1d", response, ["secret-token-1", "secret-token-2"]
+            )
+
+        text = output.getvalue()
+        self.assertIn("1 succeeded, 1 failed", text)
+        self.assertIn("token #2 rejected", text)
+        self.assertIn("ValueError", text)
+        self.assertNotIn("secret-token-1", text)
+        self.assertNotIn("secret-token-2", text)
 
 
 class VolumeAndPriceFilterTests(unittest.TestCase):
