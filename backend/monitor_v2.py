@@ -211,12 +211,14 @@ def scan_symbol(symbol, market, filters):
     minute_rows = api_get("/api/v3/klines", {
         "symbol": symbol, "interval": "1m", "limit": "30"
     })
+    # Ignore the currently forming 1m candle so a partial wick is not marked processed.
+    closed_minute_rows = minute_rows[:-1]
     return {
         "timeframe": tf,
         "price": price,
         "zoneLow": zone["low"],
         "zoneHigh": zone["high"],
-        "touchCandles": parse_klines(minute_rows),
+        "touchCandles": parse_klines(closed_minute_rows),
     }
 
 
