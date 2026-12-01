@@ -2,6 +2,9 @@ name: Smart Alert Hunter V2 background monitor
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/monitor-alerts.yml"
   schedule:
     # Schedule registration refresh test; timing and behavior are unchanged.
     # GitHub scheduled workflows use UTC and may start a few minutes late.
