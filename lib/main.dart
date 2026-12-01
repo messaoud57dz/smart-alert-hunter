@@ -11,9 +11,29 @@ final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await PushNotificationService.initialize();
-  await FirebaseCloudSyncService.initialize();
+
+  // Show the app immediately. Optional Firebase setup must never block
+  // construction of the home screen or leave the user on a blank screen.
   runApp(const SmartAlertApp());
+
+  // Initialize push notifications and cloud sync after the UI has started.
+  Future<void>(() async {
+    try {
+      await PushNotificationService.initialize()
+          .timeout(const Duration(seconds: 15));
+    } catch (error, stackTrace) {
+      debugPrint('Push setup timed out or failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    try {
+      await FirebaseCloudSyncService.initialize()
+          .timeout(const Duration(seconds: 15));
+    } catch (error, stackTrace) {
+      debugPrint('Cloud sync setup timed out or failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  });
 }
 
 class SmartAlertApp extends StatelessWidget {
