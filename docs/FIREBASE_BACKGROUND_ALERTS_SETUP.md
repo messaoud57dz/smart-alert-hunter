@@ -1,6 +1,6 @@
 # Firebase background alerts setup (Smart Alert Hunter V2)
 
-This feature uses anonymous Firebase Authentication + Cloud Firestore for per-installation settings and FCM tokens. A GitHub Actions scheduled worker checks the selected symbols every 15 minutes and sends push notifications through Firebase Admin SDK.
+This feature uses anonymous Firebase Authentication + Cloud Firestore for per-installation settings and FCM tokens. A GitHub Actions scheduled worker checks the selected symbols every 5 minutes and sends push notifications through Firebase Admin SDK.
 
 ## 1. Enable Anonymous Authentication
 
@@ -44,7 +44,7 @@ This is a manual smoke test only. It does not run on a schedule, modify Firestor
 3. Open the app while connected to the internet. The first launch creates an anonymous Firebase account and registers the phone's FCM token in Firestore.
 4. In the Alerts page, enable **Continuous search for new OB zones** and turn on the bell for each coin you want monitored.
 5. In GitHub open **Actions → Smart Alert Hunter V2 background monitor → Run workflow** for the first manual test.
-6. After a successful run, the scheduled workflow checks every 15 minutes (GitHub may delay scheduled starts).
+6. After a successful run, the scheduled workflow checks every 5 minutes (GitHub may delay scheduled starts).
 
 The worker only sends alerts for enabled symbols and active devices. It stores a per-symbol/timeframe zone key to prevent repeated notifications for the same OB. It does not place trades.
 
