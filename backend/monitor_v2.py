@@ -373,7 +373,10 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 }, merge=True)
             else:
                 state_ref.set({
-                    "pendingAlert.deliveredDeviceIds": sorted(delivered_ids),
+                    "pendingAlert": {
+                        **pending,
+                        "deliveredDeviceIds": sorted(delivered_ids),
+                    },
                 }, merge=True)
 
             log(f"{symbol} {result['timeframe']}: "
