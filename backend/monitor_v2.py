@@ -139,7 +139,7 @@ def initialize_firebase():
     service_account = json.loads(raw)
     if not firebase_admin._apps:
         firebase_admin.initialize_app(credentials.Certificate(service_account))
-    return firestore.client()
+    return firestore.client(database_id="default")
 
 
 def load_market_snapshot():
