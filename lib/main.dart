@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
 import 'cloud_sync_service.dart';
+import 'ict_ob_algorithm.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
@@ -543,136 +544,22 @@ class _ScannerPageState extends State<ScannerPage> {
     List<Candle> candles,
     double currentPrice,
   ) {
-    if (candles.length < swingLookback + 5) {
-      return null;
-    }
-
-    int os = 0;
-
-    double? swingTop;
-    int? swingTopIndex;
-    bool swingTopCrossed = false;
-
-    final bullishObs = <_IctOb>[];
-
-    for (int i = 0; i < candles.length; i++) {
-      if (i >= swingLookback) {
-        final pivotIndex = i - swingLookback;
-        final windowStart = i - swingLookback + 1;
-
-        double upper = candles[windowStart].high;
-        double lower = candles[windowStart].low;
-
-        for (int j = windowStart + 1; j <= i; j++) {
-          upper = math.max(upper, candles[j].high);
-          lower = math.min(lower, candles[j].low);
-        }
-
-        int newOs = os;
-
-        if (candles[pivotIndex].high > upper) {
-          newOs = 0;
-        } else if (candles[pivotIndex].low < lower) {
-          newOs = 1;
-        }
-
-        if (newOs == 0 && os != 0) {
-          swingTop = candles[pivotIndex].high;
-          swingTopIndex = pivotIndex;
-          swingTopCrossed = false;
-        }
-
-        os = newOs;
-      }
-
-      final candle = candles[i];
-
-      if (swingTop != null &&
-          swingTopIndex != null &&
-          !swingTopCrossed &&
-          candle.close > swingTop) {
-        swingTopCrossed = true;
-
-        final previousIndex = i - 1;
-
-        double minimumBody = math.min(
-          candles[previousIndex].open,
-          candles[previousIndex].close,
-        );
-
-        double maximumBody = math.max(
-          candles[previousIndex].open,
-          candles[previousIndex].close,
-        );
-
-        for (int j = previousIndex;
-            j > swingTopIndex;
-            j--) {
-          final bodyLow = math.min(
-            candles[j].open,
-            candles[j].close,
-          );
-
-          final bodyHigh = math.max(
-            candles[j].open,
-            candles[j].close,
-          );
-
-          if (bodyLow <= minimumBody) {
-            minimumBody = bodyLow;
-            maximumBody = bodyHigh;
-          }
-        }
-
-        bullishObs.insert(
-          0,
-          _IctOb(
-            maximumBody,
-            minimumBody,
-          ),
-        );
-      }
-
-      for (int j = bullishObs.length - 1;
-          j >= 0;
-          j--) {
-        final element = bullishObs[j];
-
-        if (!element.breaker) {
-          final bodyLow = math.min(
-            candle.close,
-            candle.open,
-          );
-
-          if (bodyLow < element.bottom) {
-            element.breaker = true;
-          }
-        } else {
-          if (candle.close > element.top) {
-            bullishObs.removeAt(j);
-          }
-        }
-      }
-    }
-
-    if (bullishObs.isEmpty) {
-      return null;
-    }
-
-    final latest = bullishObs.first;
-
-    if (currentPrice <= latest.top) {
-      return null;
-    }
-
-    final distance =
-        ((currentPrice - latest.top) / currentPrice) * 100;
-
+    final result = findBullishObData(
+      candles.map((candle) => <String, double>{
+        'open': candle.open,
+        'high': candle.high,
+        'low': candle.low,
+        'close': candle.close,
+      }).toList(),
+      currentPrice,
+      swingLookback: swingLookback,
+    );
+    if (result == null) return null;
     return ObZone(
-      latest.bottom,
-      latest.top,
-      distance,
-      breaker: latest.breaker,
+      result['low'] as double,
+      result['high'] as double,
+      result['distance'] as double,
+      breaker: result['breaker'] as bool,
     );
   }
 
