@@ -198,10 +198,6 @@ def scan_symbol(symbol, market, filters):
             zones[key] = zone
 
     target = filters.get("proximityTarget", "1d")
-    threshold = filters.get("proximityPercent", 5.0)
-    if threshold is None:
-        return None
-
     selected = []
     if target in ("1d", "both") and "1d" in zones:
         selected.append(("1d", zones["1d"]))
