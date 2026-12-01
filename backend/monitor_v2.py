@@ -16,7 +16,7 @@ import urllib.request
 import firebase_admin
 from firebase_admin import credentials, firestore, messaging
 
-BINANCE = "https://api.binance.com"
+BINANCE = "https://data-api.binance.vision"
 SWING_LOOKBACK = 10
 CANDLE_LIMIT = 1000
 HTTP_TIMEOUT = 20
