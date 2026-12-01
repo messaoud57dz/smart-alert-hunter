@@ -2,12 +2,24 @@ import json
 import unittest
 from pathlib import Path
 
-from monitor_v2 import evaluate_zone_touch, find_bullish_ob, should_scan_symbol
+from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, should_scan_symbol)
 
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[1] / "test" / "fixtures" / "ict_ob_parity.json"
 )
+
+
+class TimeframeSelectionTests(unittest.TestCase):
+    def test_both_analysis_mode_monitors_both_timeframes_even_if_old_target_is_1d(self):
+        self.assertEqual(
+            configured_timeframes({"analysisMode": "both", "proximityTarget": "1d"}),
+            ("1d", "4h"),
+        )
+
+    def test_single_timeframe_selection_is_preserved(self):
+        self.assertEqual(configured_timeframes({"analysisMode": "4h"}), ("4h",))
+        self.assertEqual(configured_timeframes({"analysisMode": "1d"}), ("1d",))
 
 
 class VolumeAndPriceFilterTests(unittest.TestCase):

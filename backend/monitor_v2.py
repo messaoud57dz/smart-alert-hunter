@@ -177,49 +177,46 @@ def should_scan_symbol(symbol, market, filters):
     return True
 
 
+def configured_timeframes(filters):
+    """Return every timeframe the user selected for OB monitoring."""
+    analysis_mode = filters.get("analysisMode", "both")
+    if analysis_mode == "both":
+        return ("1d", "4h")
+    if analysis_mode in ("1d", "4h"):
+        return (analysis_mode,)
+    return ("1d",)
+
+
 def scan_symbol(symbol, market, filters):
     price = market[symbol]["price"]
-    analysis_mode = filters.get("analysisMode", "both")
-    intervals = []
-    if analysis_mode in ("both", "1d"):
-        intervals.append(("1d", "1d"))
-    if analysis_mode in ("both", "4h"):
-        intervals.append(("4h", "4h"))
-
     zones = {}
-    for key, interval in intervals:
+    for timeframe in configured_timeframes(filters):
         rows = api_get("/api/v3/klines", {
-            "symbol": symbol, "interval": interval, "limit": str(CANDLE_LIMIT)
+            "symbol": symbol, "interval": timeframe, "limit": str(CANDLE_LIMIT)
         })
         # Match V2 analyzeCoin(): it passes the complete Binance kline response.
         candles = parse_klines(rows)
         zone = find_bullish_ob(candles, price, allow_touched=True)
         if zone and not zone["breaker"]:
-            zones[key] = zone
+            zones[timeframe] = zone
 
-    target = filters.get("proximityTarget", "1d")
-    selected = []
-    if target in ("1d", "both") and "1d" in zones:
-        selected.append(("1d", zones["1d"]))
-    if target in ("4h", "both") and "4h" in zones:
-        selected.append(("4h", zones["4h"]))
-    if not selected:
-        return None
+    if not zones:
+        return []
 
-    # Keep existing timeframe selection; distance/proximity is no longer a trigger.
-    tf, zone = min(selected, key=lambda item: item[1]["distance"])
     minute_rows = api_get("/api/v3/klines", {
         "symbol": symbol, "interval": "1m", "limit": "30"
     })
     # Ignore the currently forming 1m candle so a partial wick is not marked processed.
-    closed_minute_rows = minute_rows[:-1]
-    return {
-        "timeframe": tf,
+    closed_minute_rows = parse_klines(minute_rows[:-1])
+    # Keep independent state for each selected timeframe; never choose only
+    # the nearest zone when the user has selected both 1D and 4H.
+    return [{
+        "timeframe": timeframe,
         "price": price,
         "zoneLow": zone["low"],
         "zoneHigh": zone["high"],
-        "touchCandles": parse_klines(closed_minute_rows),
-    }
+        "touchCandles": closed_minute_rows,
+    } for timeframe, zone in zones.items()]
 
 
 def state_id(symbol, timeframe):
@@ -373,50 +370,53 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                         state_doc.reference, pending, symbol, device_tokens
                     )
 
-            result = scan_symbol(symbol, market, filters)
-            if not result:
-                log(f"{symbol}: no valid non-breaker OB in the configured timeframe target")
+            results = scan_symbol(symbol, market, filters)
+            if not results:
+                log(f"{symbol}: no valid non-breaker OB in the selected timeframe(s)")
                 continue
-            log(f"{symbol} {result['timeframe']}: valid OB "
-                f"{result['zoneLow']:.8g}-{result['zoneHigh']:.8g}; "
-                f"{len(result['touchCandles'])} closed 1m candles available")
 
-            sid = state_id(symbol, result["timeframe"])
-            state_ref = user_ref.collection("alert_states").document(sid)
-            previous = state_ref.get()
-            previous_data = previous.to_dict() or {}
-            touched, next_state = evaluate_zone_touch(
-                result["touchCandles"], result["zoneLow"], result["zoneHigh"],
-                previous_data,
-            )
+            for result in results:
+                timeframe = result["timeframe"]
+                log(f"{symbol} {timeframe}: valid OB "
+                    f"{result['zoneLow']:.8g}-{result['zoneHigh']:.8g}; "
+                    f"{len(result['touchCandles'])} closed 1m candles available")
 
-            log(f"{symbol} {result['timeframe']}: touch={touched}; "
-                f"processed_through={next_state['lastProcessedMinute']}; "
-                f"touch_minute={next_state['touchMinute']}; "
-                f"zone_invalidated={next_state['invalidated']}")
-            pending = previous_data.get("pendingAlert")
-            if touched and not pending:
-                pending = {
-                    "zoneKey": next_state["zoneKey"],
-                    "touchMinute": next_state["touchMinute"],
-                    "priceAtDetection": result["price"],
-                    "zoneLow": result["zoneLow"],
-                    "zoneHigh": result["zoneHigh"],
-                    "timeframe": result["timeframe"],
-                    "deliveredDeviceIds": [],
-                }
-            state_ref.set({
-                "symbol": symbol,
-                "timeframe": result["timeframe"],
-                **next_state,
-                "pendingAlert": pending,
-                "lastCheckedAt": firestore.SERVER_TIMESTAMP,
-            }, merge=True)
-
-            if pending:
-                sent += deliver_pending_alert(
-                    state_ref, pending, symbol, device_tokens
+                sid = state_id(symbol, timeframe)
+                state_ref = user_ref.collection("alert_states").document(sid)
+                previous = state_ref.get()
+                previous_data = previous.to_dict() or {}
+                touched, next_state = evaluate_zone_touch(
+                    result["touchCandles"], result["zoneLow"], result["zoneHigh"],
+                    previous_data,
                 )
+
+                log(f"{symbol} {timeframe}: touch={touched}; "
+                    f"processed_through={next_state['lastProcessedMinute']}; "
+                    f"touch_minute={next_state['touchMinute']}; "
+                    f"zone_invalidated={next_state['invalidated']}")
+                pending = previous_data.get("pendingAlert")
+                if touched and not pending:
+                    pending = {
+                        "zoneKey": next_state["zoneKey"],
+                        "touchMinute": next_state["touchMinute"],
+                        "priceAtDetection": result["price"],
+                        "zoneLow": result["zoneLow"],
+                        "zoneHigh": result["zoneHigh"],
+                        "timeframe": timeframe,
+                        "deliveredDeviceIds": [],
+                    }
+                state_ref.set({
+                    "symbol": symbol,
+                    "timeframe": timeframe,
+                    **next_state,
+                    "pendingAlert": pending,
+                    "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                }, merge=True)
+
+                if pending:
+                    sent += deliver_pending_alert(
+                        state_ref, pending, symbol, device_tokens
+                    )
         except Exception as error:
             log(f"Skipped {symbol}: {error}")
         time.sleep(0.15)
