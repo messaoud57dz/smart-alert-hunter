@@ -14,6 +14,7 @@ class FirebaseCloudSyncService {
 
   static String? _uid;
   static String? _deviceId;
+  static Map<String, dynamic>? _pendingSettings;
 
   // Use the existing named Firestore database configured in this project.
   static FirebaseFirestore get _firestore => FirebaseFirestore.instanceFor(
@@ -39,12 +40,21 @@ class FirebaseCloudSyncService {
       }
       _deviceId = deviceId;
 
-      await _registerToken(await FirebaseMessaging.instance.getToken());
-      FirebaseMessaging.instance.onTokenRefresh.listen((token) {
-        _registerToken(token);
-      });
+      try {
+        await _registerToken(await FirebaseMessaging.instance.getToken());
+        FirebaseMessaging.instance.onTokenRefresh.listen((token) {
+          _registerToken(token);
+        });
+      } catch (error, stackTrace) {
+        debugPrint('FCM token registration failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+
+      // Preferences may have been restored before Firebase Authentication finished.
+      // Flush the latest snapshot now that the anonymous UID is available.
+      await _flushPendingSettings();
     } catch (error, stackTrace) {
-      // Push notifications remain available even if cloud preference sync is not configured yet.
+      // Push notifications remain available even if cloud sync is not configured yet.
       debugPrint('Firebase cloud sync initialization failed: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
@@ -73,18 +83,45 @@ class FirebaseCloudSyncService {
     required List<String> enabledSymbols,
     required Map<String, dynamic> filters,
   }) async {
-    final uid = _uid;
-    if (uid == null) return;
+    final snapshot = <String, dynamic>{
+      'continuousObMonitoringEnabled': continuousMonitoringEnabled,
+      'enabledAlertSymbols': enabledSymbols.toSet().toList()..sort(),
+      'filters': Map<String, dynamic>.from(filters),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    _pendingSettings = snapshot;
 
+    final uid = _uid;
+    if (uid == null) {
+      debugPrint('Firebase settings queued until anonymous sign-in completes.');
+      return;
+    }
+    await _writeSettings(uid, snapshot);
+  }
+
+  static Future<void> _flushPendingSettings() async {
+    final uid = _uid;
+    final snapshot = _pendingSettings;
+    if (uid == null || snapshot == null) return;
+    await _writeSettings(uid, snapshot);
+  }
+
+  static Future<void> _writeSettings(
+    String uid,
+    Map<String, dynamic> snapshot,
+  ) async {
     try {
-      await _firestore.collection('users').doc(uid).set({
-        'continuousObMonitoringEnabled': continuousMonitoringEnabled,
-        'enabledAlertSymbols': enabledSymbols.toSet().toList()..sort(),
-        'filters': filters,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    } catch (error) {
+      await _firestore.collection('users').doc(uid).set(
+        snapshot,
+        SetOptions(merge: true),
+      );
+      if (identical(_pendingSettings, snapshot)) {
+        _pendingSettings = null;
+      }
+      debugPrint('Smart Alert Hunter preferences synced to Firestore.');
+    } catch (error, stackTrace) {
       debugPrint('Unable to sync Smart Alert Hunter preferences: $error');
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
 }
