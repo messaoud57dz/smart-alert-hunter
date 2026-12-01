@@ -36,8 +36,8 @@ def api_get(path, params=None):
         return json.loads(response.read().decode("utf-8"))
 
 
-def find_bullish_ob(candles, current_price):
-    """Port of the V2 ICT algorithm; returns None when price is at/below OB top."""
+def find_bullish_ob(candles, current_price, allow_touched=False):
+    """Port of the V2 ICT algorithm; optionally return the latest zone after touch."""
     if len(candles) < SWING_LOOKBACK + 5:
         return None
 
@@ -108,7 +108,7 @@ def find_bullish_ob(candles, current_price):
         return None
 
     latest = bullish_obs[0]
-    if current_price <= latest["top"]:
+    if current_price <= latest["top"] and not allow_touched:
         return None
 
     distance = ((current_price - latest["top"]) / current_price) * 100.0
@@ -123,6 +123,7 @@ def find_bullish_ob(candles, current_price):
 def parse_klines(rows):
     # Binance kline columns: open time, open, high, low, close, ...
     return [{
+        "openTime": int(row[0]),
         "open": float(row[1]),
         "high": float(row[2]),
         "low": float(row[3]),
@@ -192,7 +193,7 @@ def scan_symbol(symbol, market, filters):
         })
         # Match V2 analyzeCoin(): it passes the complete Binance kline response.
         candles = parse_klines(rows)
-        zone = find_bullish_ob(candles, price)
+        zone = find_bullish_ob(candles, price, allow_touched=True)
         if zone and not zone["breaker"]:
             zones[key] = zone
 
@@ -209,20 +210,64 @@ def scan_symbol(symbol, market, filters):
     if not selected:
         return None
 
-    # "both" follows the app's description: either selected zone can qualify.
+    # Keep existing timeframe selection; distance/proximity is no longer a trigger.
     tf, zone = min(selected, key=lambda item: item[1]["distance"])
+    minute_rows = api_get("/api/v3/klines", {
+        "symbol": symbol, "interval": "1m", "limit": "30"
+    })
     return {
         "timeframe": tf,
         "price": price,
         "zoneLow": zone["low"],
         "zoneHigh": zone["high"],
-        "distancePercent": zone["distance"],
-        "isNear": zone["distance"] <= float(threshold),
+        "touchCandles": parse_klines(minute_rows),
     }
 
 
 def state_id(symbol, timeframe):
     return hashlib.sha256(f"{symbol}:{timeframe}".encode()).hexdigest()[:40]
+
+def evaluate_zone_touch(minute_candles, zone_low, zone_high, previous_state=None):
+    """Process minute wicks once; re-arm only after a full candle above the zone."""
+    previous_state = previous_state or {}
+    zone_key = f"{zone_low:.12g}:{zone_high:.12g}"
+    same_zone = previous_state.get("zoneKey") == zone_key
+    if same_zone:
+        armed = previous_state.get("armed", True)
+        invalidated = previous_state.get("invalidated", False)
+        last_processed = int(previous_state.get("lastProcessedMinute", -1))
+        candles = [c for c in minute_candles if int(c.get("openTime", 0)) > last_processed]
+    else:
+        armed = True
+        invalidated = False
+        last_processed = -1
+        candles = minute_candles[-5:]
+
+    touched = False
+    for candle in candles:
+        candle_time = int(candle.get("openTime", 0))
+        if invalidated:
+            last_processed = max(last_processed, candle_time)
+            continue
+        overlaps_zone = candle["low"] <= zone_high and candle["high"] >= zone_low
+        if armed and overlaps_zone:
+            touched = True
+            armed = False
+        elif not armed and candle["low"] > zone_high:
+            armed = True
+        if candle["close"] < zone_low:
+            invalidated = True
+            armed = False
+        last_processed = max(last_processed, candle_time)
+
+    return touched, {
+        "zoneKey": zone_key,
+        "armed": armed,
+        "invalidated": invalidated,
+        "lastProcessedMinute": last_processed,
+    }
+
+
 
 
 def send_user_alerts(db, user_ref, symbols, market, filters):
@@ -245,33 +290,31 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
             state_ref = user_ref.collection("alert_states").document(sid)
             previous = state_ref.get()
             previous_data = previous.to_dict() or {}
-            zone_key = f'{result["zoneLow"]:.12g}:{result["zoneHigh"]:.12g}'
-            same_zone = previous_data.get("zoneKey") == zone_key
-            if not result["isNear"]:
-                if same_zone and previous_data.get("notified") is True:
-                    state_ref.set({
-                        "notified": False,
-                        "lastCheckedAt": firestore.SERVER_TIMESTAMP,
-                    }, merge=True)
-                continue
-            if same_zone and previous_data.get("notified") is True:
+            touched, next_state = evaluate_zone_touch(
+                result["touchCandles"], result["zoneLow"], result["zoneHigh"],
+                previous_data,
+            )
+            if not touched:
+                state_ref.set({
+                    "symbol": symbol, "timeframe": result["timeframe"],
+                    **next_state, "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                }, merge=True)
                 continue
 
             title = f"Smart Alert Hunter — {symbol}"
             body = (
-                f'اقترب السعر من منطقة ICT Bullish OB على {result["timeframe"].upper()} '
-                f'بمسافة {result["distancePercent"]:.2f}% '
-                f'(السعر: {result["price"]:.8g}).'
+                f'تم لمس منطقة ICT Bullish OB على {result["timeframe"].upper()} '
+                f'(السعر: {result["price"]:.8g}، '
+                f'المنطقة: {result["zoneLow"]:.8g} – {result["zoneHigh"]:.8g}).'
             )
             message = messaging.Message(
                 notification=messaging.Notification(title=title, body=body),
                 data={
-                    "screen": "alerts",
-                    "symbol": symbol,
+                    "screen": "alerts", "symbol": symbol,
                     "timeframe": result["timeframe"],
                     "zoneLow": str(result["zoneLow"]),
                     "zoneHigh": str(result["zoneHigh"]),
-                    "distancePercent": str(result["distancePercent"]),
+                    "alertType": "order_block_first_touch",
                 },
                 android=messaging.AndroidConfig(
                     priority="high",
@@ -282,22 +325,19 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
             )
             response = messaging.send_each_for_multicast(
                 messaging.MulticastMessage(
-                    tokens=tokens,
-                    notification=message.notification,
-                    data=message.data,
-                    android=message.android,
+                    tokens=tokens, notification=message.notification,
+                    data=message.data, android=message.android,
                 )
             )
             sent += response.success_count
-            state_ref.set({
-                "symbol": symbol,
-                "timeframe": result["timeframe"],
-                "zoneKey": zone_key,
-                "notified": response.success_count > 0,
-                "lastCheckedAt": firestore.SERVER_TIMESTAMP,
-                "lastSentAt": firestore.SERVER_TIMESTAMP if response.success_count else None,
-            }, merge=True)
-            log(f"{symbol} {result['timeframe']}: {response.success_count} push sent")
+            if response.success_count:
+                state_ref.set({
+                    "symbol": symbol, "timeframe": result["timeframe"],
+                    **next_state, "lastCheckedAt": firestore.SERVER_TIMESTAMP,
+                    "lastSentAt": firestore.SERVER_TIMESTAMP,
+                }, merge=True)
+            log(f'{symbol} {result["timeframe"]}: '
+                f'{response.success_count} first-touch push sent')
         except Exception as error:
             log(f"Skipped {symbol}: {error}")
         time.sleep(0.15)
