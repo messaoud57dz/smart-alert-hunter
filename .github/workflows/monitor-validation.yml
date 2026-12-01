@@ -6,6 +6,7 @@ on:
       - feature/firebase-background-alerts
     paths:
       - "backend/monitor_v2.py"
+      - "backend/send_test_notification.py"
       - "backend/requirements-monitor.txt"
       - ".github/workflows/monitor-validation.yml"
   pull_request:
@@ -13,6 +14,7 @@ on:
       - main
     paths:
       - "backend/monitor_v2.py"
+      - "backend/send_test_notification.py"
       - "backend/requirements-monitor.txt"
       - ".github/workflows/monitor-validation.yml"
 
@@ -28,6 +30,8 @@ jobs:
         with:
           python-version: "3.11"
       - name: Check Python syntax
-        run: python -m py_compile backend/monitor_v2.py
+        run: |
+          python -m py_compile backend/monitor_v2.py
+          python -m py_compile backend/send_test_notification.py
       - name: Check dependency installation
         run: pip install -r backend/requirements-monitor.txt
