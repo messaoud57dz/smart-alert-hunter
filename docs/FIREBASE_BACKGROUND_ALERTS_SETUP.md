@@ -53,5 +53,5 @@ The worker only sends alerts for enabled symbols and active devices. It stores a
 - The worker is hosted by GitHub Actions, not Firebase Cloud Functions, so the Firebase Spark plan does not need a scheduled Cloud Function.
 - GitHub scheduled workflows are best-effort and may be delayed. This is not a guaranteed real-time market feed.
 - The Python worker ports the ICT Bullish OB logic in `lib/main.dart`. If that Dart algorithm changes later, update and test the Python port too.
-- The worker reads the filters synchronized by the app. It currently mirrors the current Dart scan comparison for the 24-hour volume cap.
+- The worker reads the filters synchronized by the app. The 24-hour quote-volume condition is a minimum threshold, defaulting to 500,000 USDT, and is applied consistently in the app and background monitor.
 - The mobile client continues to work if cloud sync is unavailable; the local scanner and local test notification are not dependent on Firestore.
