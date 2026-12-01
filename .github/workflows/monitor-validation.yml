@@ -7,6 +7,7 @@ on:
     paths:
       - "backend/monitor_v2.py"
       - "backend/send_test_notification.py"
+      - "backend/test_monitor_v2.py"
       - "backend/requirements-monitor.txt"
       - ".github/workflows/monitor-validation.yml"
   pull_request:
@@ -35,3 +36,5 @@ jobs:
           python -m py_compile backend/send_test_notification.py
       - name: Check dependency installation
         run: pip install -r backend/requirements-monitor.txt
+      - name: Run monitor unit tests
+        run: python -m unittest discover -s backend -p "test_*.py"
