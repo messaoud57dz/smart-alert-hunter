@@ -5,13 +5,36 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
+import 'cloud_sync_service.dart';
+import 'ict_ob_algorithm.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await PushNotificationService.initialize();
+
+  // Show the app immediately. Optional Firebase setup must never block
+  // construction of the home screen or leave the user on a blank screen.
   runApp(const SmartAlertApp());
+
+  // Initialize push notifications and cloud sync after the UI has started.
+  Future<void>(() async {
+    try {
+      await PushNotificationService.initialize()
+          .timeout(const Duration(seconds: 15));
+    } catch (error, stackTrace) {
+      debugPrint('Push setup timed out or failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+
+    try {
+      await FirebaseCloudSyncService.initialize()
+          .timeout(const Duration(seconds: 15));
+    } catch (error, stackTrace) {
+      debugPrint('Cloud sync setup timed out or failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  });
 }
 
 class SmartAlertApp extends StatelessWidget {
@@ -134,9 +157,13 @@ class _ScannerPageState extends State<ScannerPage> {
   @override
   void initState() {
     super.initState();
-    _restoreSavedScan();
-    _restorePreferences();
+    _restoreInitialData();
     openAlertsFromNotification.addListener(_handleNotificationNavigation);
+  }
+
+  Future<void> _restoreInitialData() async {
+    await _restoreSavedScan();
+    await _restorePreferences();
   }
 
   void _handleNotificationNavigation() {
@@ -163,6 +190,23 @@ class _ScannerPageState extends State<ScannerPage> {
         ..addAll(prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[]);
       appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
     });
+    await _syncCloudSettings();
+  }
+
+  Future<void> _syncCloudSettings() async {
+    await FirebaseCloudSyncService.syncSettings(
+      continuousMonitoringEnabled: continuousObMonitoringEnabled,
+      enabledSymbols: enabledAlertSymbols.toList(),
+      filters: <String, dynamic>{
+        'pairMode': pairMode,
+        'customSymbol': customSymbol,
+        'maxPrice': maxPrice,
+        'minVolume': minVolume,
+        'analysisMode': analysisMode,
+        'proximityPercent': proximityPercent,
+        'proximityTarget': proximityTarget,
+      },
+    );
   }
 
   Future<void> _setLanguage(String value) async {
@@ -177,12 +221,14 @@ class _ScannerPageState extends State<ScannerPage> {
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('smart_alert_enabled_symbols', enabledAlertSymbols.toList());
+    await _syncCloudSettings();
   }
 
   Future<void> _setContinuousObMonitoring(bool value) async {
     setState(() => continuousObMonitoringEnabled = value);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('smart_alert_continuous_ob_monitoring', value);
+    await _syncCloudSettings();
   }
 
   Future<void> _setDarkMode(bool value) async {
@@ -249,11 +295,14 @@ class _ScannerPageState extends State<ScannerPage> {
         pairMode = data['pairMode'] as String? ?? pairMode;
         customSymbol = data['customSymbol'] as String? ?? customSymbol;
         maxPrice = (data['maxPrice'] as num?)?.toDouble();
-        maxVolume = (data['maxVolume'] as num?)?.toDouble();
+        if (data.containsKey('minVolume')) {
+          minVolume = (data['minVolume'] as num?)?.toDouble();
+        }
         analysisMode = data['analysisMode'] as String? ?? analysisMode;
         proximityPercent = (data['proximityPercent'] as num?)?.toDouble();
         proximityTarget = data['proximityTarget'] as String? ?? proximityTarget;
       });
+      await _syncCloudSettings();
     } catch (_) {
       // تجاهل ملف حفظ قديم أو غير مكتمل، مع إبقاء التطبيق قابلاً للاستخدام.
     }
@@ -275,13 +324,14 @@ class _ScannerPageState extends State<ScannerPage> {
         'pairMode': pairMode,
         'customSymbol': customSymbol,
         'maxPrice': maxPrice,
-        'maxVolume': maxVolume,
+        'minVolume': minVolume,
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
       }));
+      await _syncCloudSettings();
     } catch (_) {
-      // لا نوقف الفحص إذا تعذر الحفظ المحلي.
+      // لا نوقف الفحص إذا تعذر الحفظ المحلي أو مزامنة Firebase.
     }
   }
   bool loading = false;
@@ -320,8 +370,8 @@ class _ScannerPageState extends State<ScannerPage> {
   // شروط الفحص التي يختارها المستخدم من نافذة الشروط
   String pairMode = 'usdt';
   String customSymbol = '';
-  double? maxPrice = 1.0;
-  double? maxVolume = 5000000;
+  double? maxPrice = 2.0;
+  double? minVolume = 500000;
   String analysisMode = 'both'; // both, 1d, 4h
   double? proximityPercent = 5.0;
   String proximityTarget = '1d'; // 1d, 4h, both
@@ -452,7 +502,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 ? symbol.toUpperCase() == customSymbol.trim().toUpperCase()
                 : symbol.endsWith('USDT');
         final priceAllowed = maxPrice == null || price <= maxPrice!;
-        final volumeAllowed = maxVolume == null || volume <= maxVolume!;
+        final volumeAllowed = minVolume == null || volume >= minVolume!;
         if (price > 0 && pairAllowed && priceAllowed && volumeAllowed) {
           found.add(Coin(symbol, price, volume));
         }
@@ -494,136 +544,22 @@ class _ScannerPageState extends State<ScannerPage> {
     List<Candle> candles,
     double currentPrice,
   ) {
-    if (candles.length < swingLookback + 5) {
-      return null;
-    }
-
-    int os = 0;
-
-    double? swingTop;
-    int? swingTopIndex;
-    bool swingTopCrossed = false;
-
-    final bullishObs = <_IctOb>[];
-
-    for (int i = 0; i < candles.length; i++) {
-      if (i >= swingLookback) {
-        final pivotIndex = i - swingLookback;
-        final windowStart = i - swingLookback + 1;
-
-        double upper = candles[windowStart].high;
-        double lower = candles[windowStart].low;
-
-        for (int j = windowStart + 1; j <= i; j++) {
-          upper = math.max(upper, candles[j].high);
-          lower = math.min(lower, candles[j].low);
-        }
-
-        int newOs = os;
-
-        if (candles[pivotIndex].high > upper) {
-          newOs = 0;
-        } else if (candles[pivotIndex].low < lower) {
-          newOs = 1;
-        }
-
-        if (newOs == 0 && os != 0) {
-          swingTop = candles[pivotIndex].high;
-          swingTopIndex = pivotIndex;
-          swingTopCrossed = false;
-        }
-
-        os = newOs;
-      }
-
-      final candle = candles[i];
-
-      if (swingTop != null &&
-          swingTopIndex != null &&
-          !swingTopCrossed &&
-          candle.close > swingTop) {
-        swingTopCrossed = true;
-
-        final previousIndex = i - 1;
-
-        double minimumBody = math.min(
-          candles[previousIndex].open,
-          candles[previousIndex].close,
-        );
-
-        double maximumBody = math.max(
-          candles[previousIndex].open,
-          candles[previousIndex].close,
-        );
-
-        for (int j = previousIndex;
-            j > swingTopIndex;
-            j--) {
-          final bodyLow = math.min(
-            candles[j].open,
-            candles[j].close,
-          );
-
-          final bodyHigh = math.max(
-            candles[j].open,
-            candles[j].close,
-          );
-
-          if (bodyLow <= minimumBody) {
-            minimumBody = bodyLow;
-            maximumBody = bodyHigh;
-          }
-        }
-
-        bullishObs.insert(
-          0,
-          _IctOb(
-            maximumBody,
-            minimumBody,
-          ),
-        );
-      }
-
-      for (int j = bullishObs.length - 1;
-          j >= 0;
-          j--) {
-        final element = bullishObs[j];
-
-        if (!element.breaker) {
-          final bodyLow = math.min(
-            candle.close,
-            candle.open,
-          );
-
-          if (bodyLow < element.bottom) {
-            element.breaker = true;
-          }
-        } else {
-          if (candle.close > element.top) {
-            bullishObs.removeAt(j);
-          }
-        }
-      }
-    }
-
-    if (bullishObs.isEmpty) {
-      return null;
-    }
-
-    final latest = bullishObs.first;
-
-    if (currentPrice <= latest.top) {
-      return null;
-    }
-
-    final distance =
-        ((currentPrice - latest.top) / currentPrice) * 100;
-
+    final result = findBullishObData(
+      candles.map((candle) => <String, double>{
+        'open': candle.open,
+        'high': candle.high,
+        'low': candle.low,
+        'close': candle.close,
+      }).toList(),
+      currentPrice,
+      swingLookback: swingLookback,
+    );
+    if (result == null) return null;
     return ObZone(
-      latest.bottom,
-      latest.top,
-      distance,
-      breaker: latest.breaker,
+      result['low'] as double,
+      result['high'] as double,
+      result['distance'] as double,
+      breaker: result['breaker'] as bool,
     );
   }
 
@@ -858,13 +794,13 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   String _priceText(double? value) => value == null ? 'بدون حد' : value.toString();
-  String _volumeText(double? value) => value == null ? 'بدون حد أعلى' : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
+  String _volumeText(double? value) => value == null ? 'بدون حد أدنى' : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
 
   String _conditionsSummary() {
     final pairs = pairMode == 'all' ? 'جميع الأزواج' : pairMode == 'custom' ? customSymbol : 'أزواج USDT';
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
     final target = proximityTarget == '1d' ? 'OB يومي 1D' : proximityTarget == '4h' ? 'OB أربع ساعات 4H' : 'إحدى المنطقتين 1D أو 4H';
-    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≤ ${_volumeText(maxVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
+    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≥ ${_volumeText(minVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
   }
 
   Future<void> _copy(String value) async {
@@ -1006,7 +942,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
   void _openConditions() {
     final customPriceController = TextEditingController(text: maxPrice?.toString() ?? '');
-    final customVolumeController = TextEditingController(text: maxVolume?.toStringAsFixed(0) ?? '');
+    final customVolumeController = TextEditingController(text: minVolume?.toStringAsFixed(0) ?? '');
     final symbolController = TextEditingController(text: customSymbol);
     final customDistanceController = TextEditingController(text: proximityPercent?.toString() ?? '');
     showModalBottomSheet(
@@ -1064,12 +1000,12 @@ class _ScannerPageState extends State<ScannerPage> {
                 TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
               ]), Icons.attach_money),
               section('3. حجم التداول خلال 24 ساعة', Column(children: [
-                choice('≤ 500,000 USDT', 500000.0, maxVolume, (v) => maxVolume=v),
-                choice('≤ 1,000,000 USDT', 1000000.0, maxVolume, (v) => maxVolume=v),
-                choice('≤ 5,000,000 USDT', 5000000.0, maxVolume, (v) => maxVolume=v),
-                choice('≤ 10,000,000 USDT', 10000000.0, maxVolume, (v) => maxVolume=v),
-                choice('بدون حد أعلى', null, maxVolume, (v) => maxVolume=v),
-                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أقصى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxVolume=n; setSheet((){}); setState((){});} }),
+                choice('≥ 500,000 USDT', 500000.0, minVolume, (v) => minVolume=v),
+                choice('≥ 1,000,000 USDT', 1000000.0, minVolume, (v) => minVolume=v),
+                choice('≥ 5,000,000 USDT', 5000000.0, minVolume, (v) => minVolume=v),
+                choice('≥ 10,000,000 USDT', 10000000.0, minVolume, (v) => minVolume=v),
+                choice('بدون حد أدنى', null, minVolume, (v) => minVolume=v),
+                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أدنى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
@@ -1090,7 +1026,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; maxVolume=5000000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
               )),
@@ -1353,7 +1289,7 @@ class _ScannerPageState extends State<ScannerPage> {
       activeColor: neon,
       secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? neon : secondaryText),
       title: Text(_tr('البحث المستمر عن مناطق OB الجديدة','Recherche continue des nouvelles zones OB','Continuous search for new OB zones'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-      subtitle: Text(continuousObMonitoringEnabled ? _tr('الخيار مفعّل — ربط خدمة المراقبة والإشعارات قيد التجهيز','Option activée — connexion du service de surveillance et des notifications en préparation','Enabled — monitoring and push notification service setup is pending') : _tr('متوقف — فعّله لطلب تشغيل المراقبة المستمرة','Désactivé — activez pour demander la surveillance continue','Off — enable to request continuous monitoring'), style: TextStyle(color: secondaryText)),
+      subtitle: Text(continuousObMonitoringEnabled ? _tr('المراقبة السحابية مفعّلة — يتم الفحص دورياً عند اكتمال إعداد Firebase','Surveillance cloud activée — vérification périodique après configuration Firebase','Cloud monitoring enabled — periodic checks run after Firebase setup') : _tr('متوقف — فعّله لتشغيل المراقبة السحابية','Désactivé — activez pour lancer la surveillance cloud','Off — enable cloud monitoring'), style: TextStyle(color: secondaryText)),
     )),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
       panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
@@ -1366,7 +1302,7 @@ class _ScannerPageState extends State<ScannerPage> {
       const SizedBox(width: 8),
       Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: TextStyle(color: primaryText))),
     ]))),
-    panel(const Text('هذه تنبيهات ناتجة عن آخر فحص فقط؛ لا توجد مراقبة مستمرة في الخلفية.', style: TextStyle(color: Colors.amber))),
+    panel(const Text('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.', style: TextStyle(color: Colors.amber))),
   ]);
 
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [

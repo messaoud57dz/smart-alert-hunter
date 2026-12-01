@@ -1,0 +1,37 @@
+name: Smart Alert Hunter V2 background monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    # GitHub scheduled workflows use UTC and may start a few minutes late.
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smart-alert-hunter-background-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements-monitor.txt
+
+      - name: Install monitor dependencies
+        run: pip install -r backend/requirements-monitor.txt
+
+      - name: Run V2 background monitor
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: python backend/monitor_v2.py
