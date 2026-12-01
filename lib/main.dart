@@ -1413,7 +1413,7 @@ class _ScannerPageState extends State<ScannerPage> {
         four?.low, four?.high, four?.distance,
       ]);
     }
-    final csv = rows.map((row) => row.map(_csvCell).join(',')).join('\\r\\n');
+    final csv = rows.map((row) => row.map(_csvCell).join(',')).join('\r\n');
     await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
