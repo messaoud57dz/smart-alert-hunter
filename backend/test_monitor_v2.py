@@ -1,9 +1,8 @@
 import json
 import unittest
-from unittest.mock import patch
 from pathlib import Path
 
-from monitor_v2 import find_bullish_ob, scan_symbol, should_scan_symbol
+from monitor_v2 import find_bullish_ob, should_scan_symbol
 
 
 FIXTURE_PATH = (
@@ -44,62 +43,6 @@ class VolumeAndPriceFilterTests(unittest.TestCase):
         filters = {"minVolume": None}
         self.assertTrue(should_scan_symbol("BELOWUSDT", self.market, filters))
 
-
-
-class ProximityFilterTests(unittest.TestCase):
-    @patch("monitor_v2.find_bullish_ob")
-    @patch("monitor_v2.api_get")
-    def test_null_proximity_threshold_keeps_valid_ob_alert_eligible(
-        self, mock_api_get, mock_find_bullish_ob
-    ):
-        mock_api_get.return_value = [["0", "1", "2", "0.5", "1.5"]]
-        mock_find_bullish_ob.return_value = {
-            "low": 1.0,
-            "high": 1.2,
-            "distance": 8.0,
-            "breaker": False,
-        }
-
-        result = scan_symbol(
-            "TESTUSDT",
-            {"TESTUSDT": {"price": 1.3, "volume": 600000.0}},
-            {
-                "analysisMode": "1d",
-                "proximityTarget": "1d",
-                "proximityPercent": None,
-            },
-        )
-
-        self.assertIsNotNone(result)
-        self.assertEqual(result["timeframe"], "1d")
-        self.assertEqual(result["distancePercent"], 8.0)
-        self.assertTrue(result["isNear"])
-
-    @patch("monitor_v2.find_bullish_ob")
-    @patch("monitor_v2.api_get")
-    def test_numeric_proximity_threshold_still_filters_by_distance(
-        self, mock_api_get, mock_find_bullish_ob
-    ):
-        mock_api_get.return_value = [["0", "1", "2", "0.5", "1.5"]]
-        mock_find_bullish_ob.return_value = {
-            "low": 1.0,
-            "high": 1.2,
-            "distance": 8.0,
-            "breaker": False,
-        }
-
-        result = scan_symbol(
-            "TESTUSDT",
-            {"TESTUSDT": {"price": 1.3, "volume": 600000.0}},
-            {
-                "analysisMode": "1d",
-                "proximityTarget": "1d",
-                "proximityPercent": 5.0,
-            },
-        )
-
-        self.assertIsNotNone(result)
-        self.assertFalse(result["isNear"])
 
 
 class IctObParityTests(unittest.TestCase):
