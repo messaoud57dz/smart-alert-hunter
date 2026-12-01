@@ -20,7 +20,7 @@ def main():
     if not firebase_admin._apps:
         firebase_admin.initialize_app(credentials.Certificate(service_account))
 
-    db = firestore.client()
+    db = firestore.client(database_id="default")
     tokens = set()
 
     for user in db.collection("users").stream():
