@@ -330,8 +330,14 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
                 "deliveredDeviceIds": sorted(delivered_ids),
             },
         }, merge=True)
+    failed = [
+        str(item.exception.code) if item.exception else "unknown"
+        for index, item in enumerate(response.responses) if not item.success
+    ]
     log(f"{symbol} {pending['timeframe']}: "
         f"{response.success_count}/{len(unsent_devices)} first-touch push sent")
+    if failed:
+        log(f"{symbol} {pending['timeframe']}: FCM delivery failures: {', '.join(failed)}")
     return response.success_count
 
 
@@ -345,11 +351,15 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
         log(f"{user_ref.id}: no active FCM device tokens")
         return 0
 
+    log(f"User monitoring: {len(set(symbols))} selected symbols; "
+        f"{len(device_tokens)} active FCM device tokens; "
+        f"timeframe target={filters.get('proximityTarget', '1d')}")
     sent = 0
     for symbol in sorted(set(symbols)):
         if not should_scan_symbol(symbol, market, filters):
             continue
         try:
+            log(f"{symbol}: starting market/OB/touch evaluation")
             # Retry previously saved events even if the OB has since become
             # invalid or is no longer returned by the current market scan.
             existing_states = user_ref.collection("alert_states").where(
@@ -365,7 +375,11 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
 
             result = scan_symbol(symbol, market, filters)
             if not result:
+                log(f"{symbol}: no valid non-breaker OB in the configured timeframe target")
                 continue
+            log(f"{symbol} {result['timeframe']}: valid OB "
+                f"{result['zoneLow']:.8g}-{result['zoneHigh']:.8g}; "
+                f"{len(result['touchCandles'])} closed 1m candles available")
 
             sid = state_id(symbol, result["timeframe"])
             state_ref = user_ref.collection("alert_states").document(sid)
@@ -376,6 +390,10 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 previous_data,
             )
 
+            log(f"{symbol} {result['timeframe']}: touch={touched}; "
+                f"processed_through={next_state['lastProcessedMinute']}; "
+                f"touch_minute={next_state['touchMinute']}; "
+                f"zone_invalidated={next_state['invalidated']}")
             pending = previous_data.get("pendingAlert")
             if touched and not pending:
                 pending = {
@@ -414,12 +432,15 @@ def main():
 
     total_users = 0
     total_sent = 0
-    for user_doc in users:
+    for user_index, user_doc in enumerate(users, start=1):
         data = user_doc.to_dict() or {}
         symbols = data.get("enabledAlertSymbols") or []
         if not symbols:
+            log(f"User {user_index}: monitoring enabled but no symbols selected")
             continue
         total_users += 1
+        log(f"User {user_index}: {len(symbols)} selected symbols; "
+            f"monitoring enabled; filters={json.dumps(data.get('filters') or {}, sort_keys=True)}")
         filters = data.get("filters") or {}
         total_sent += send_user_alerts(
             db, user_doc.reference, symbols, market, filters
