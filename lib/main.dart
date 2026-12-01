@@ -1095,7 +1095,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('≥ 1,000,000 USDT', 1000000.0, minVolume, (v) => minVolume=v),
                 choice('≥ 5,000,000 USDT', 5000000.0, minVolume, (v) => minVolume=v),
                 choice('≥ 10,000,000 USDT', 10000000.0, minVolume, (v) => minVolume=v),
-                choice('بدون حد أعلى', null, minVolume, (v) => minVolume=v),
+                choice('بدون حد أدنى', null, minVolume, (v) => minVolume=v),
                 TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أدنى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
