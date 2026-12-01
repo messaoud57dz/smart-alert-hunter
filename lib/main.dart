@@ -369,7 +369,7 @@ class _ScannerPageState extends State<ScannerPage> {
   // شروط الفحص التي يختارها المستخدم من نافذة الشروط
   String pairMode = 'usdt';
   String customSymbol = '';
-  double? maxPrice = 1.0;
+  double? maxPrice = 2.0;
   double? minVolume = 500000;
   String analysisMode = 'both'; // both, 1d, 4h
   double? proximityPercent = 5.0;
@@ -1139,7 +1139,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=1; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
               )),
