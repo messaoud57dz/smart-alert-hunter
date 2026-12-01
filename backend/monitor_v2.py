@@ -331,7 +331,7 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
             },
         }, merge=True)
     failed = [
-        f"{unsent_devices[index][0]}:{item.exception.code if item.exception else 'unknown'}"
+        str(item.exception.code) if item.exception else "unknown"
         for index, item in enumerate(response.responses) if not item.success
     ]
     log(f"{symbol} {pending['timeframe']}: "
@@ -351,7 +351,7 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
         log(f"{user_ref.id}: no active FCM device tokens")
         return 0
 
-    log(f"{user_ref.id}: monitoring {len(set(symbols))} selected symbols; "
+    log(f"User monitoring: {len(set(symbols))} selected symbols; "
         f"{len(device_tokens)} active FCM device tokens; "
         f"timeframe target={filters.get('proximityTarget', '1d')}")
     sent = 0
