@@ -146,8 +146,8 @@ class PushNotificationService {
 
   static Future<void> showTestNotification() async {
     final now = DateTime.now();
-    const title = 'Smart Alert Hunter';
-    const body = 'Test notification — notifications are working on this device.';
+    const title = 'تنبيه تداول';
+    const body = 'USUALUSDT  |  ICT Bullish OB 1D  |  تم استلام الإشعار التجريبي بنجاح';
     await _localNotifications.show(
       now.microsecondsSinceEpoch.remainder(1 << 31),
       title,
@@ -160,6 +160,11 @@ class PushNotificationService {
           importance: Importance.high,
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
+          largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          styleInformation: const BigTextStyleInformation(
+            'USUALUSDT  |  ICT Bullish OB 1D  |  تم استلام الإشعار التجريبي بنجاح',
+            contentTitle: 'تنبيه تداول',
+          ),
         ),
         iOS: const DarwinNotificationDetails(),
       ),
