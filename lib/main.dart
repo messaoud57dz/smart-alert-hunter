@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:arabic_font/arabic_font.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import 'cloud_sync_service.dart';
 import 'ict_ob_algorithm.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
+final ValueNotifier<String> appFontLanguage = ValueNotifier<String>('ar');
 
 // Stablecoin base assets are excluded from every USDT-pair scan and alert path.
 const Set<String> stablecoinBaseAssets = <String>{
@@ -65,7 +68,15 @@ class SmartAlertApp extends StatelessWidget {
           theme: ThemeData(colorSchemeSeed: Colors.green, brightness: Brightness.light, useMaterial3: true),
           darkTheme: ThemeData(colorSchemeSeed: Colors.green, brightness: Brightness.dark, useMaterial3: true),
           themeMode: mode,
-          home: const ScannerPage(),
+          home: ValueListenableBuilder<String>(
+            valueListenable: appFontLanguage,
+            builder: (context, language, _) => DefaultTextStyle(
+              style: language == 'ar'
+                  ? ArabicTextStyle(arabicFont: ArabicFont.dubai)
+                  : GoogleFonts.plusJakartaSans(),
+              child: const ScannerPage(),
+            ),
+          ),
         ),
       );
 }
@@ -213,6 +224,7 @@ class _ScannerPageState extends State<ScannerPage> {
     if (!mounted) return;
     setState(() {
       appLanguage = prefs.getString('smart_alert_language') ?? 'ar';
+      appFontLanguage.value = appLanguage;
       darkMode = prefs.getBool('smart_alert_dark_mode') ?? true;
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
       enabledAlertSymbols
@@ -242,6 +254,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Future<void> _setLanguage(String value) async {
     setState(() => appLanguage = value);
+    appFontLanguage.value = value;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('smart_alert_language', value);
   }
@@ -897,7 +910,7 @@ class _ScannerPageState extends State<ScannerPage> {
         end: Alignment.bottomRight,
         colors: darkMode ? const [Color(0xFF082F1A), Color(0xFF03190D)] : const [Color(0xFFEAF1EB), Color(0xFFDDE8DF)],
       ),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       border: Border.all(color: neon.withOpacity(darkMode ? .24 : .30), width: 1),
       boxShadow: [BoxShadow(color: Colors.black.withOpacity(darkMode ? .15 : .045), blurRadius: 12, offset: const Offset(0, 4))],
     ),
@@ -912,7 +925,7 @@ class _ScannerPageState extends State<ScannerPage> {
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
         decoration: BoxDecoration(
           color: darkMode ? const Color(0xFF03250F) : const Color(0xFFDCE9DE),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: darkMode ? neon.withOpacity(.75) : const Color(0xFF76B783)),
         ),
         child: Column(
@@ -952,7 +965,7 @@ class _ScannerPageState extends State<ScannerPage> {
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: color.withOpacity(.85)),
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -982,7 +995,7 @@ class _ScannerPageState extends State<ScannerPage> {
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: tint.withOpacity(.8)),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1009,7 +1022,7 @@ class _ScannerPageState extends State<ScannerPage> {
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('ICT Bullish OB $timeframe',
@@ -1039,7 +1052,7 @@ class _ScannerPageState extends State<ScannerPage> {
           end: Alignment.bottomRight,
           colors: darkMode ? const [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)] : const [Color(0xFFE7EFE8), Color(0xFFDCE8DE), Color(0xFFD3E1D6)],
         ),
-        borderRadius: BorderRadius.circular(19),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: darkMode ? neon.withOpacity(.42) : const Color(0xFF75A982), width: 1),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 12, offset: const Offset(0, 4))],
       ),
@@ -1090,7 +1103,7 @@ class _ScannerPageState extends State<ScannerPage> {
           decoration: BoxDecoration(
             color: darkMode ? const Color(0xFF042A13) : const Color(0xFFDCE9DE),
             border: Border.all(color: darkMode ? neon.withOpacity(.8) : const Color(0xFF76B783)),
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: ExpansionTile(
             initiallyExpanded: false,
@@ -1208,7 +1221,7 @@ class _ScannerPageState extends State<ScannerPage> {
         width: 52,
         height: 52,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(20),
           color: accent.withOpacity(darkMode ? .15 : .12),
           border: Border.all(color: accent.withOpacity(.45)),
         ),
@@ -1454,7 +1467,7 @@ class _ScannerPageState extends State<ScannerPage> {
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFF032A12), Color(0xFF001307)]),
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: neon.withOpacity(.45), width: 1),
           boxShadow: [BoxShadow(color: neon.withOpacity(.10), blurRadius: 12, offset: const Offset(0, 3))],
         ),
@@ -1686,7 +1699,7 @@ class _ScannerPageState extends State<ScannerPage> {
         ]),
         const SizedBox(height: 5),
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           child: LinearProgressIndicator(
             value: ratio,
             minHeight: 7,
@@ -1716,7 +1729,7 @@ class _ScannerPageState extends State<ScannerPage> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: color.withOpacity(.13),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: color.withOpacity(.4)),
           ),
           child: Text(frame, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900)),
@@ -1743,7 +1756,7 @@ class _ScannerPageState extends State<ScannerPage> {
         prefixIcon: Icon(Icons.search, color: neon),
         filled: true,
         fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
       ),
       onChanged: (value) => setState(() => reportSearch = value),
     ),
