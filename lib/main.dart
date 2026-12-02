@@ -1301,7 +1301,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
   );
 
-  Widget homeView() => ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12), children: [
+  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 112), children: [
     Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
@@ -2187,6 +2187,7 @@ class _ScannerPageState extends State<ScannerPage> {
     required String label,
     required bool selected,
     required VoidCallback onTap,
+    bool transparent = false,
   }) {
     final inactiveColor = darkMode
         ? const Color(0xFFB8C9BE)
@@ -2210,7 +2211,7 @@ class _ScannerPageState extends State<ScannerPage> {
               curve: Curves.easeOutCubic,
               height: 68,
               decoration: BoxDecoration(
-                gradient: selected
+                gradient: selected && !transparent
                     ? LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -2225,7 +2226,7 @@ class _ScannerPageState extends State<ScannerPage> {
                         ? const Color(0x00102018)
                         : const Color(0x00FFFFFF)),
                 borderRadius: BorderRadius.circular(28),
-                border: selected
+                border: selected && !transparent
                     ? Border.all(
                         color: darkMode
                             ? const Color(0xFF39C968)
@@ -2233,7 +2234,7 @@ class _ScannerPageState extends State<ScannerPage> {
                         width: 1.1,
                       )
                     : null,
-                boxShadow: selected
+                boxShadow: selected && !transparent
                     ? [
                         BoxShadow(
                           color: darkMode
@@ -2306,9 +2307,72 @@ class _ScannerPageState extends State<ScannerPage> {
             ),
           ),
           IndexedStack(index: selectedTab, children: pages),
+          if (selectedTab == 0)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 8,
+              child: SafeArea(
+                top: false,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(34),
+                    border: Border.all(
+                      color: darkMode
+                          ? const Color(0xFF238D45).withOpacity(.78)
+                          : const Color(0xFF79A989).withOpacity(.82),
+                      width: 1.15,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: darkMode
+                            ? const Color(0xFF20D653).withOpacity(.08)
+                            : const Color(0xFF397A4B).withOpacity(.06),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      _bottomNavigationItem(
+                        icon: Icons.home_rounded,
+                        label: _tr('الرئيسية', 'Accueil', 'Home'),
+                        selected: selectedTab == 0,
+                        onTap: () => _navigateToTab(0),
+                        transparent: true,
+                      ),
+                      _bottomNavigationItem(
+                        icon: Icons.notifications_rounded,
+                        label: _tr('التنبيهات', 'Alertes', 'Alerts'),
+                        selected: selectedTab == 3 || selectedTab == 6,
+                        onTap: () => _navigateToTab(3),
+                        transparent: true,
+                      ),
+                      _bottomNavigationItem(
+                        icon: Icons.bar_chart_rounded,
+                        label: _tr('التقارير', 'Rapports', 'Reports'),
+                        selected: selectedTab == 4,
+                        onTap: () => _navigateToTab(4),
+                        transparent: true,
+                      ),
+                      _bottomNavigationItem(
+                        icon: Icons.settings_rounded,
+                        label: _tr('الإعدادات', 'Paramètres', 'Settings'),
+                        selected: selectedTab == 5,
+                        onTap: () => _navigateToTab(5),
+                        transparent: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ]),
       ),
-      bottomNavigationBar: selectedTab == 2
+      bottomNavigationBar: (selectedTab == 0 || selectedTab == 2)
           ? null
           : SafeArea(
               top: false,
