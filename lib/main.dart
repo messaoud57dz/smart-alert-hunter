@@ -1334,57 +1334,7 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
-  Widget _pageHeader_REMOVED(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => Container(
-    margin: const EdgeInsets.fromLTRB(4, 8, 4, 12),
-    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: darkMode
-            ? [
-                Color.lerp(const Color(0xFF00150B), accent, .34)!,
-                Color.lerp(const Color(0xFF032113), accent, .18)!,
-                const Color(0xFF00150B),
-              ]
-            : [
-                Color.lerp(const Color(0xFFE5F7E9), accent, .20)!,
-                Colors.white,
-                Color.lerp(const Color(0xFFD9F0DF), accent, .13)!,
-              ],
-      ),
-      border: Border.all(color: accent.withOpacity(.48)),
-      boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .12 : .08), blurRadius: 16, offset: const Offset(0, 5))],
-    ),
-    child: Row(children: [
-      Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: accent.withOpacity(darkMode ? .15 : .12),
-          border: Border.all(color: accent.withOpacity(.45)),
-        ),
-        child: Icon(icon, color: accent, size: 27),
-      ),
-      const SizedBox(width: 13),
-      Expanded(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: TextStyle(color: primaryText, fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(color: secondaryText, fontSize: 11.5, height: 1.35)),
-        ],
-      )),
-      const SizedBox(width: 5),
-      SizedBox(
-        width: 48,
-        height: 48,
-        child: CustomPaint(painter: _MiniMarketArtwork(accent: accent)),
-      ),
-    ]),
-  );
+  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => const SizedBox(height: 124);
 
   Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 124), children: [
     const SizedBox(height: 132),
