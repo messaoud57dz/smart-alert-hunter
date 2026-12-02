@@ -10,6 +10,22 @@ import 'ict_ob_algorithm.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
+// Stablecoin base assets are excluded from every USDT-pair scan and alert path.
+const Set<String> stablecoinBaseAssets = <String>{
+  'USDT', 'USDC', 'BUSD', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'USDE',
+  'USDS', 'USDD', 'PYUSD', 'USD1', 'UST', 'USTC', 'BFUSD', 'RLUSD',
+  'EURI', 'AEUR', 'EURC', 'EURT', 'GUSD', 'SUSD', 'LUSD', 'FRAX',
+  'MIM', 'USDX', 'USDK', 'USDN', 'USN', 'USDJ', 'XUSD', 'USDB',
+  'USDL', 'USDF', 'USD0', 'USDA', 'USYC', 'USDTB',
+};
+
+bool isStablecoinSymbol(String symbol) {
+  final normalized = symbol.trim().toUpperCase();
+  if (!normalized.endsWith('USDT') || normalized.length <= 4) return false;
+  final baseAsset = normalized.substring(0, normalized.length - 4);
+  return stablecoinBaseAssets.contains(baseAsset);
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -187,7 +203,8 @@ class _ScannerPageState extends State<ScannerPage> {
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
       enabledAlertSymbols
         ..clear()
-        ..addAll(prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[]);
+        ..addAll((prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[])
+            .where((symbol) => !isStablecoinSymbol(symbol)));
       appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
     });
     await _syncCloudSettings();
@@ -196,7 +213,7 @@ class _ScannerPageState extends State<ScannerPage> {
   Future<void> _syncCloudSettings() async {
     await FirebaseCloudSyncService.syncSettings(
       continuousMonitoringEnabled: continuousObMonitoringEnabled,
-      enabledSymbols: enabledAlertSymbols.toList(),
+      enabledSymbols: enabledAlertSymbols.where((symbol) => !isStablecoinSymbol(symbol)).toList(),
       filters: <String, dynamic>{
         'pairMode': pairMode,
         'customSymbol': customSymbol,
@@ -216,6 +233,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
   Future<void> _toggleCoinAlert(String symbol) async {
+    if (isStablecoinSymbol(symbol)) return;
     setState(() {
       if (!enabledAlertSymbols.add(symbol)) enabledAlertSymbols.remove(symbol);
     });
@@ -277,7 +295,7 @@ class _ScannerPageState extends State<ScannerPage> {
       final restoredCoins = (data['coins'] as List<dynamic>).map((item) {
         final row = item as Map<String, dynamic>;
         return Coin(row['symbol'] as String, (row['price'] as num).toDouble(), (row['volume'] as num).toDouble());
-      }).toList();
+      }).where((coin) => !isStablecoinSymbol(coin.symbol)).toList();
       Map<String, ObZone?> readZones(String key) {
         final source = (data[key] as Map<String, dynamic>? ?? {});
         return source.map((symbol, value) {
@@ -473,6 +491,7 @@ class _ScannerPageState extends State<ScannerPage> {
     }
 
     final result = coins.where((coin) {
+      if (isStablecoinSymbol(coin.symbol)) return false;
       if (!analyzedSymbols.contains(coin.symbol)) return false;
       final daily = isValidZone(obZones1D[coin.symbol]);
       final fourHour = isValidZone(obZones4H[coin.symbol]);
@@ -530,7 +549,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
         final symbol = row['symbol']?.toString() ?? '';
 
-        if (!symbol.endsWith('USDT')) continue;
+        if (!symbol.endsWith('USDT') || isStablecoinSymbol(symbol)) continue;
 
         final price = double.tryParse(
               row['lastPrice']?.toString() ?? '',
@@ -1376,6 +1395,7 @@ class _ScannerPageState extends State<ScannerPage> {
       }
       final savedCoins = (record['coins'] as List<dynamic>? ?? <dynamic>[])
           .whereType<Map>()
+          .where((coin) => !isStablecoinSymbol((coin['symbol'] ?? '').toString()))
           .toList();
       if (query.isNotEmpty && !savedCoins.any((coin) =>
           (coin['symbol']?.toString() ?? '').toUpperCase().contains(query))) {
@@ -1510,7 +1530,8 @@ class _ScannerPageState extends State<ScannerPage> {
           subtitle: Text('الأزواج: ${record['totalPairs'] ?? 0} | OB 1D: ${record['valid1D'] ?? 0} | OB 4H: ${record['valid4H'] ?? 0} | فرص: ${record['validCoins'] ?? 0}', style: TextStyle(color: secondaryText, fontSize: 11)),
           children: savedCoins.whereType<Map>().where((coin) {
             final query = reportSearch.trim().toUpperCase();
-            return query.isEmpty || (coin['symbol']?.toString() ?? '').toUpperCase().contains(query);
+            final symbol = (coin['symbol']?.toString() ?? '').toUpperCase();
+            return !isStablecoinSymbol(symbol) && (query.isEmpty || symbol.contains(query));
           }).take(50).map((coin) => ListTile(
             dense: true,
             title: Text(coin['symbol']?.toString() ?? '', style: TextStyle(color: primaryText)),
