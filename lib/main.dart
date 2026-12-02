@@ -920,20 +920,20 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
   );
 
-  String _priceText(double? value) => value == null ? 'بدون حد' : value.toString();
-  String _volumeText(double? value) => value == null ? 'بدون حد أدنى' : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
+  String _priceText(double? value) => value == null ? _tr('بدون حد','Sans limite','No limit') : value.toString();
+  String _volumeText(double? value) => value == null ? _tr('بدون حد أدنى','Aucun minimum','No minimum') : value >= 1000000 ? '${(value / 1000000).toStringAsFixed(value % 1000000 == 0 ? 0 : 1)}M USDT' : '${value.toStringAsFixed(0)} USDT';
 
   String _conditionsSummary() {
-    final pairs = pairMode == 'all' ? 'جميع الأزواج' : pairMode == 'custom' ? customSymbol : 'أزواج USDT';
+    final pairs = pairMode == 'all' ? _tr('جميع الأزواج','Toutes les paires','All pairs') : pairMode == 'custom' ? customSymbol : _tr('أزواج USDT','Paires USDT','USDT pairs');
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
-    final target = proximityTarget == '1d' ? 'OB يومي 1D' : proximityTarget == '4h' ? 'OB أربع ساعات 4H' : 'إحدى المنطقتين 1D أو 4H';
+    final target = proximityTarget == '1d' ? _tr('OB يومي 1D','OB journalier 1D','Daily OB 1D') : proximityTarget == '4h' ? _tr('OB أربع ساعات 4H','OB 4 heures 4H','4-hour OB 4H') : _tr('إحدى المنطقتين 1D أو 4H','L’une des deux zones 1D ou 4H','Either 1D or 4H zone');
     return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≥ ${_volumeText(minVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
   }
 
   Future<void> _copy(String value) async {
     await Clipboard.setData(ClipboardData(text: value));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تم النسخ'), duration: Duration(milliseconds: 800)),
+      SnackBar(content: Text(_tr('تم النسخ','Copié','Copied')), duration: const Duration(milliseconds: 800)),
     );
   }
 
@@ -1005,11 +1005,11 @@ class _ScannerPageState extends State<ScannerPage> {
         Text('ICT Bullish OB $timeframe',
           style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 11)),
         Wrap(spacing: 4, runSpacing: 3, children: [
-          _zonePriceField('السعر العلوي', z.high, tint),
-          _zonePriceField('السعر السفلي', z.low, tint),
+          _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint),
+          _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint),
         ]),
         Align(alignment: Alignment.centerLeft,
-          child: Text('المسافة: ‎${z.distance.toStringAsFixed(2)}%',
+          child: Text('${_tr('المسافة','Distance','Distance')}: ‎${z.distance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
             style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 10))),
       ]),
@@ -1041,20 +1041,20 @@ class _ScannerPageState extends State<ScannerPage> {
             child: Text('${index + 1}', style: TextStyle(color: darkMode ? neon : const Color(0xFF176B2D), fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 7),
-          Expanded(child: _copyField('العملة', coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
+          Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
           const SizedBox(width: 6),
-          _copyField('السعر الحالي', coin.price.toString(), color: darkMode ? neon : const Color(0xFF23843A), fontSize: 13),
+          _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: darkMode ? neon : const Color(0xFF23843A), fontSize: 13),
         ]),
         const SizedBox(height: 5),
         Row(children: [
           Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 18),
           const SizedBox(width: 4),
-          Expanded(child: Text('حجم 24 ساعة: ${_compactTradingVolume(coin.volume)}',
+          Expanded(child: Text('${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${_compactTradingVolume(coin.volume)}',
             style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF294936), fontWeight: FontWeight.w600, fontSize: 11))),
           Text(
             selectedDistance == null
-                ? 'لا توجد منطقة'
-                : '${resultFilter == '1d' ? 'مسافة 1D' : resultFilter == '4h' ? 'مسافة 4H' : resultFilter == 'both' ? 'متوسط مسافة الفريمين' : 'أقرب منطقة'}: ‎${selectedDistance.toStringAsFixed(2)}%',
+                ? _tr('لا توجد منطقة','Aucune zone','No zone')
+                : '${resultFilter == '1d' ? _tr('مسافة 1D','Distance 1D','1D distance') : resultFilter == '4h' ? _tr('مسافة 4H','Distance 4H','4H distance') : resultFilter == 'both' ? _tr('متوسط مسافة الفريمين','Distance moyenne des deux unités','Average distance across timeframes') : _tr('أقرب منطقة','Zone la plus proche','Nearest zone')}: ‎${selectedDistance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
             style: TextStyle(color: darkMode ? neon : const Color(0xFF23843A), fontWeight: FontWeight.bold, fontSize: 10),
           ),
@@ -1106,7 +1106,7 @@ class _ScannerPageState extends State<ScannerPage> {
             Padding(padding: const EdgeInsets.all(14), child: Row(children: [
               const Icon(Icons.tune, color: neon),
               const SizedBox(width: 8),
-              Expanded(child: Text('شروط الفحص', style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 21, fontWeight: FontWeight.bold))),
+              Expanded(child: Text(_tr('شروط الفحص','Conditions de scan','Scan conditions'), style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 21, fontWeight: FontWeight.bold))),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: Icon(Icons.close, color: darkMode ? Colors.white : const Color(0xFF294936))),
             ])),
             Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
@@ -1121,7 +1121,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('أقل من أو يساوي 2 USDT', 2.0, maxPrice, (v) => maxPrice=v),
                 choice('بدون حد للسعر', null, maxPrice, (v) => maxPrice=v),
                 Divider(color: darkMode ? Colors.white24 : const Color(0xFFB5C9B9)),
-                TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
+                TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('قيمة مخصصة (USDT)','Valeur personnalisée (USDT)','Custom value (USDT)'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
               ]), Icons.attach_money),
               section('3. حجم التداول خلال 24 ساعة', Column(children: [
                 choice('≥ 500,000 USDT', 500000.0, minVolume, (v) => minVolume=v),
@@ -1129,18 +1129,18 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('≥ 5,000,000 USDT', 5000000.0, minVolume, (v) => minVolume=v),
                 choice('≥ 10,000,000 USDT', 10000000.0, minVolume, (v) => minVolume=v),
                 choice('بدون حد أدنى', null, minVolume, (v) => minVolume=v),
-                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة — حد أدنى USDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
+                TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('قيمة مخصصة — حد أدنى USDT','Valeur personnalisée — minimum USDT','Custom value — minimum USDT'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
                 choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; }),
                 choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
-                Padding(padding: const EdgeInsets.only(top: 6), child: Text('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.', style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
+                Padding(padding: const EdgeInsets.only(top: 6), child: Text(_tr('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.','L’analyse journalière utilise le Bullish OB le plus récent selon l’algorithme ICT actuel et exclut les zones invalidées.','Daily analysis uses the latest Bullish OB under the current ICT algorithm and excludes invalidated zones.'), style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
               ]), Icons.show_chart),
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
                   choice(p == null ? 'بدون شرط اقتراب' : 'مسافة ${p.toStringAsFixed(0)}% أو أقل', p, proximityPercent, (v) => proximityPercent=v),
-                TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'تحديد مسافة مخصصة (%)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
+                TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('تحديد مسافة مخصصة (%)','Définir une distance personnalisée (%)','Set custom distance (%)'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
               ]), Icons.radar),
               section('6. منطقة الاقتراب', Column(children: [
                 choice('منطقة OB اليومية (1D)', '1d', proximityTarget, (v) => proximityTarget=v),
@@ -1157,7 +1157,7 @@ class _ScannerPageState extends State<ScannerPage> {
               const SizedBox(width: 8),
               Expanded(child: ElevatedButton.icon(
                 onPressed: () { setState(() {}); Navigator.pop(sheetContext); },
-                icon: const Icon(Icons.check), label: const Text('اعتماد الشروط'),
+                icon: const Icon(Icons.check), label: Text(_tr('اعتماد الشروط','Appliquer les conditions','Apply conditions')),
                 style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black),
               )),
             ])),
@@ -1361,21 +1361,21 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
     const SizedBox(height: 18),
     Row(children: [
-      _metric(coins.length.toString(), 'زوج مفحوص', Icons.bar_chart),
+      _metric(coins.length.toString(), _tr('زوج مفحوص','Paires filtrées','Pairs filtered'), Icons.bar_chart),
       _metric(obZones1D.values.where(isValidZone).length.toString(), 'OB 1D', Icons.calendar_month),
       _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
-      _metric((obZones1D.values.where(isValidZone).length + obZones4H.values.where(isValidZone).length).toString(), 'إجمالي مناطق OB', Icons.check_circle),
+      _metric((obZones1D.values.where(isValidZone).length + obZones4H.values.where(isValidZone).length).toString(), _tr('إجمالي مناطق OB','Total des zones OB','Total OB zones'), Icons.check_circle),
     ]),
     panel(Row(children: [
       const Icon(Icons.access_time, color: neon),
       const SizedBox(width: 8),
-      Expanded(child: Text('آخر فحص: ${lastScanAt?.toLocal().toString().substring(0,16) ?? 'لم يتم الفحص بعد'}', style: TextStyle(color: primaryText))),
+      Expanded(child: Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${lastScanAt?.toLocal().toString().substring(0,16) ?? _tr('لم يتم الفحص بعد','Aucune analyse pour le moment','Not scanned yet')}', style: TextStyle(color: primaryText))),
       if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
     ])),
     if (analyzing || (hasAnalysisRun && analyzedSymbols.isNotEmpty))
       panel(Column(children: [
         Row(children: [
-          Expanded(child: Text('تقدم تحليل الأزواج', style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(_tr('تقدم تحليل الأزواج','Progression de l’analyse des paires','Pair analysis progress'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
           Text('${(analysisProgress * 100).round()}%', style: const TextStyle(color: neon, fontWeight: FontWeight.bold, fontSize: 16)),
         ]),
         const SizedBox(height: 9),
@@ -1391,18 +1391,18 @@ class _ScannerPageState extends State<ScannerPage> {
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text('${analyzedSymbols.length} / ${coins.length} زوج', style: TextStyle(color: secondaryText, fontSize: 11)),
+          child: Text('${analyzedSymbols.length} / ${coins.length} ${_tr('زوج','paires','pairs')}', style: TextStyle(color: secondaryText, fontSize: 11)),
         ),
       ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
     ElevatedButton.icon(
       onPressed: hasAnalysisRun ? () => _navigateToTab(2) : null,
-      icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص'),
+      icon: const Icon(Icons.history), label: Text(_tr('عرض آخر نتائج الفحص','Voir les derniers résultats','View latest scan results')),
       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: neon), padding: const EdgeInsets.symmetric(vertical: 14)),
     ),
     panel(Column(children: [
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
-      if (displayedCoins.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: darkMode ? Colors.white70 : secondaryText)))
+      if (displayedCoins.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_tr('لا توجد نتائج محفوظة بعد','Aucun résultat enregistré pour le moment','No saved results yet'), style: TextStyle(color: darkMode ? Colors.white70 : secondaryText)))
       else ...displayedCoins.take(3).map((c) => Row(children: [
         Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
         Text(c.price.toString(), style: TextStyle(color: primaryText)),
@@ -1416,8 +1416,8 @@ class _ScannerPageState extends State<ScannerPage> {
     _pageHeader(Icons.tune, _tr('معايير الصيد','Critères de détection','Hunt Criteria'), _tr('تحكم في أزواج التداول والسعر والسيولة والفريمات','Réglez les paires, le prix, la liquidité et les unités','Control pairs, price, liquidity and timeframes')),
     panel(Text(_tr('ملخص معايير الفحص','Résumé des critères','Scan criteria summary'), style: TextStyle(color: primaryText, fontSize: 17, fontWeight: FontWeight.bold))),
     panel(Text(_conditionsSummary(), style: TextStyle(color: primaryText))),
-    ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: const Text('تعديل شروط الفحص')),
-    ElevatedButton(onPressed: () => _navigateToTab(0), child: const Text('العودة إلى الرئيسية')),
+    ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: Text(_tr('تعديل شروط الفحص','Modifier les conditions','Edit scan conditions'))),
+    ElevatedButton(onPressed: () => _navigateToTab(0), child: Text(_tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'))),
   ]);
 
   Widget resultsView() => Column(children: [
@@ -1461,7 +1461,7 @@ class _ScannerPageState extends State<ScannerPage> {
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
-                for (final f in [('1d','1D'),('4h','4H'),('both','كلا الفريمين'),('all','جميعهم')])
+                for (final f in [('1d','1D'),('4h','4H'),('both',_tr('كلا الفريمين','Les deux unités','Both timeframes')),('all',_tr('جميعهم','Tous','All'))])
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 5),
                     child: ChoiceChip(
@@ -1555,9 +1555,9 @@ class _ScannerPageState extends State<ScannerPage> {
         icon: Icon(enabledAlertSymbols.contains(c.symbol) ? Icons.notifications_active : Icons.notifications_none, color: enabledAlertSymbols.contains(c.symbol) ? neon : secondaryText),
       ),
       const SizedBox(width: 8),
-      Expanded(child: Text(c.symbol + ' قريب من منطقة OB بنسبة ' + (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2) + '%', style: TextStyle(color: primaryText))),
+      Expanded(child: Text(_tr('${c.symbol} قريب من منطقة OB بنسبة ${ (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} est proche d’une zone OB de ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} is near an OB zone by ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%'), style: TextStyle(color: primaryText))),
     ]))),
-    panel(const Text('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.', style: TextStyle(color: Colors.amber))),
+    panel(Text(_tr('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.','La surveillance cloud fonctionne après activation et configuration de Firebase et GitHub Actions.','Cloud monitoring works when enabled and Firebase and GitHub Actions are configured.'), style: const TextStyle(color: Colors.amber))),
   ]);
 
   List<Coin> get filteredReportCoins {
@@ -1633,7 +1633,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   String _reportDateLabel(Object? value) {
     final date = value is String ? DateTime.tryParse(value)?.toLocal() : null;
-    if (date == null) return 'وقت غير معروف';
+    if (date == null) return _tr('وقت غير معروف','Heure inconnue','Unknown time');
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
@@ -1739,7 +1739,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
     const SizedBox(height: 8),
     Wrap(spacing: 6, children: [
-      for (final frame in [('all', 'كل الفريمات'), ('1d', '1D'), ('4h', '4H'), ('both', 'الفريمين')])
+      for (final frame in [('all', _tr('كل الفريمات','Toutes les unités','All timeframes')), ('1d', '1D'), ('4h', '4H'), ('both', _tr('الفريمين','Les deux unités','Both timeframes'))])
         ChoiceChip(
           label: Text(frame.$2),
           selected: reportFrameFilter == frame.$1,
@@ -1751,7 +1751,7 @@ class _ScannerPageState extends State<ScannerPage> {
         ),
     ]),
     Wrap(spacing: 6, children: [
-      for (final period in [('all', 'كل الفترات'), ('7d', '7 أيام'), ('30d', '30 يوماً')])
+      for (final period in [('all', _tr('كل الفترات','Toutes les périodes','All periods')), ('7d', _tr('7 أيام','7 jours','7 days')), ('30d', _tr('30 يوماً','30 jours','30 days'))])
         ChoiceChip(
           label: Text(period.$2),
           selected: reportPeriodFilter == period.$1,
@@ -1763,15 +1763,15 @@ class _ScannerPageState extends State<ScannerPage> {
         ),
     ]),
     panel(Row(children: [
-      Expanded(child: _reportMetric('الأزواج المفحوصة', coins.length.toString())),
+      Expanded(child: _reportMetric(_tr('الأزواج المفحوصة','Paires analysées','Pairs scanned'), coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
       Expanded(child: _reportMetric('OB 4H', obZones4H.values.where(isValidZone).length.toString())),
     ])),
     panel(Row(children: [
-      Expanded(child: _reportMetric('عملات بمناطق صالحة', displayedCoins.length.toString())),
-      Expanded(child: _reportMetric('عمليات الفحص المحفوظة', scanHistory.length.toString())),
+      Expanded(child: _reportMetric(_tr('عملات بمناطق صالحة','Paires avec zones valides','Coins with valid zones'), displayedCoins.length.toString())),
+      Expanded(child: _reportMetric(_tr('عمليات الفحص المحفوظة','Analyses enregistrées','Saved scans'), scanHistory.length.toString())),
     ])),
-    panel(Text('آخر فحص: ${_reportDateLabel(lastScanAt?.toIso8601String())}', style: TextStyle(color: secondaryText))),
+    panel(Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${_reportDateLabel(lastScanAt?.toIso8601String())}', style: TextStyle(color: secondaryText))),
 
     panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -1841,7 +1841,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
     panel(Text(_tr('نتائج الفحص الحالية','Résultats actuels','Current scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
     if (filteredReportCoins.isEmpty)
-      Padding(padding: const EdgeInsets.all(12), child: Text('لا توجد عملات تطابق البحث والفلاتر.', style: TextStyle(color: secondaryText)))
+      Padding(padding: const EdgeInsets.all(12), child: Text(_tr('لا توجد عملات تطابق البحث والفلاتر.','Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'), style: TextStyle(color: secondaryText)))
     else
       ...filteredReportCoins.take(50).map((coin) => panel(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1862,7 +1862,7 @@ class _ScannerPageState extends State<ScannerPage> {
           collapsedIconColor: neon,
           iconColor: neon,
           title: Text(_reportDateLabel(record['scannedAt']), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-          subtitle: Text('الأزواج: ${record['totalPairs'] ?? 0} | OB 1D: ${record['valid1D'] ?? 0} | OB 4H: ${record['valid4H'] ?? 0} | فرص: ${record['validCoins'] ?? 0}', style: TextStyle(color: secondaryText, fontSize: 11)),
+          subtitle: Text('${_tr('الأزواج','Paires','Pairs')}: ${record['totalPairs'] ?? 0} | OB 1D: ${record['valid1D'] ?? 0} | OB 4H: ${record['valid4H'] ?? 0} | فرص: ${record['validCoins'] ?? 0}', style: TextStyle(color: secondaryText, fontSize: 11)),
           children: savedCoins.whereType<Map>().where((coin) {
             final query = reportSearch.trim().toUpperCase();
             final symbol = (coin['symbol']?.toString() ?? '').toUpperCase();
@@ -1870,7 +1870,7 @@ class _ScannerPageState extends State<ScannerPage> {
           }).take(50).map((coin) => ListTile(
             dense: true,
             title: Text(coin['symbol']?.toString() ?? '', style: TextStyle(color: primaryText)),
-            subtitle: Text('السعر: ${coin['price']} | حجم 24h: ${coin['volume']} USDT', style: TextStyle(color: secondaryText)),
+            subtitle: Text('${_tr('السعر','Prix','Price')}: ${coin['price']} | ${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${coin['volume']} USDT', style: TextStyle(color: secondaryText)),
           )).toList(),
         ));
       }),
