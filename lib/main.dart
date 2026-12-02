@@ -2280,7 +2280,10 @@ class _ScannerPageState extends State<ScannerPage> {
                   child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.transparent,
+                    // Semi-transparent glass surface: the page remains softly visible behind the floating navigation.
+                    color: darkMode
+                        ? const Color(0xB3001A0B)
+                        : const Color(0xB3F4FAF5),
                     borderRadius: BorderRadius.circular(34),
                     border: Border.all(
                       color: darkMode
