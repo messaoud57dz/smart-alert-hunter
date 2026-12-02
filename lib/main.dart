@@ -927,7 +927,7 @@ class _ScannerPageState extends State<ScannerPage> {
     final pairs = pairMode == 'all' ? _tr('جميع الأزواج','Toutes les paires','All pairs') : pairMode == 'custom' ? customSymbol : _tr('أزواج USDT','Paires USDT','USDT pairs');
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
     final target = proximityTarget == '1d' ? _tr('OB يومي 1D','OB journalier 1D','Daily OB 1D') : proximityTarget == '4h' ? _tr('OB أربع ساعات 4H','OB 4 heures 4H','4-hour OB 4H') : _tr('إحدى المنطقتين 1D أو 4H','L’une des deux zones 1D ou 4H','Either 1D or 4H zone');
-    return '$pairs  •  السعر ≤ ${_priceText(maxPrice)}  •  الحجم ≥ ${_volumeText(minVolume)}  •  $timeframe  •  اقتراب ${proximityPercent == null ? 'بدون شرط' : '≤ ${proximityPercent}%'} من $target';
+    return '$pairs  •  ${_tr('السعر','Prix','Price')} ≤ ${_priceText(maxPrice)}  •  ${_tr('الحجم','Volume','Volume')} ≥ ${_volumeText(minVolume)}  •  $timeframe  •  ${_tr('الاقتراب','Proximité','Proximity')} ${proximityPercent == null ? _tr('بدون شرط','Sans condition','No condition') : '≤ ${proximityPercent}%'} ${_tr('من','de','from')} $target';
   }
 
   Future<void> _copy(String value) async {
@@ -1430,7 +1430,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
     Expanded(
       child: filteredCoins.isEmpty
-          ? Center(child: Text(hasAnalysisRun ? 'لا توجد نتائج ضمن هذا الاختيار' : 'لا توجد نتائج بعد', style: TextStyle(color: secondaryText)))
+          ? Center(child: Text(hasAnalysisRun ? _tr('لا توجد نتائج ضمن هذا الاختيار','Aucun résultat pour cette sélection','No results for this selection') : _tr('لا توجد نتائج بعد','Aucun résultat pour le moment','No results yet'), style: TextStyle(color: secondaryText)))
           : ListView.builder(
               padding: const EdgeInsets.only(bottom: 20),
               itemCount: filteredCoins.length,
@@ -1547,7 +1547,7 @@ class _ScannerPageState extends State<ScannerPage> {
       subtitle: Text(continuousObMonitoringEnabled ? _tr('المراقبة السحابية مفعّلة — يتم الفحص دورياً عند اكتمال إعداد Firebase','Surveillance cloud activée — vérification périodique après configuration Firebase','Cloud monitoring enabled — periodic checks run after Firebase setup') : _tr('متوقف — فعّله لتشغيل المراقبة السحابية','Désactivé — activez pour lancer la surveillance cloud','Off — enable cloud monitoring'), style: TextStyle(color: secondaryText)),
     )),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
-      panel(const Text('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.', style: TextStyle(color: Colors.white70)))
+      panel(Text(_tr('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.','Aucune alerte pour le moment. Lancez d’abord une nouvelle analyse.','No alerts yet. Run a new scan first.'), style: TextStyle(color: secondaryText)))
     else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
       IconButton(
         tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
@@ -1714,7 +1714,7 @@ class _ScannerPageState extends State<ScannerPage> {
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-          Text('OB: ${zone?.low.toStringAsPrecision(7) ?? '--'} – ${zone?.high.toStringAsPrecision(7) ?? '--'}',
+          Text('${_tr('منطقة OB','Zone OB','OB zone')}: ${zone?.low.toStringAsPrecision(7) ?? '--'} – ${zone?.high.toStringAsPrecision(7) ?? '--'}',
               style: TextStyle(color: secondaryText, fontSize: 10)),
         ])),
         Text('${distance.toStringAsFixed(2)}%',
@@ -1841,19 +1841,19 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
     panel(Text(_tr('نتائج الفحص الحالية','Résultats actuels','Current scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
     if (filteredReportCoins.isEmpty)
-      Padding(padding: const EdgeInsets.all(12), child: Text(_tr('لا توجد عملات تطابق البحث والفلاتر.','Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'), style: TextStyle(color: secondaryText)))
+      Padding(padding: const EdgeInsets.all(12), child: Text(_tr(_tr('لا توجد عملات تطابق البحث والفلاتر.','Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'),'Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'), style: TextStyle(color: secondaryText)))
     else
       ...filteredReportCoins.take(50).map((coin) => panel(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-          Text('${coin.price} USDT  |  حجم 24h: ${coin.volume.toStringAsFixed(0)} USDT', style: TextStyle(color: secondaryText)),
+          Text('${coin.price} USDT  |  ${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${coin.volume.toStringAsFixed(0)} USDT', style: TextStyle(color: secondaryText)),
           Text('OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%  |  OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
         ],
       ))),
     panel(Text(_tr('سجل الفحوصات السابقة','Historique des analyses','Previous scan history'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
     if (filteredReportHistory.isEmpty)
-      Padding(padding: const EdgeInsets.all(12), child: Text('لا توجد فحوصات محفوظة ضمن هذه الفلاتر.', style: TextStyle(color: secondaryText)))
+      Padding(padding: const EdgeInsets.all(12), child: Text(_tr('لا توجد فحوصات محفوظة ضمن هذه الفلاتر.','Aucune analyse enregistrée avec ces filtres.','No saved scans match these filters.'), style: TextStyle(color: secondaryText)))
     else
       ...filteredReportHistory.map((record) {
         final savedCoins = (record['coins'] as List<dynamic>? ?? <dynamic>[]);
@@ -1862,7 +1862,7 @@ class _ScannerPageState extends State<ScannerPage> {
           collapsedIconColor: neon,
           iconColor: neon,
           title: Text(_reportDateLabel(record['scannedAt']), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-          subtitle: Text('${_tr('الأزواج','Paires','Pairs')}: ${record['totalPairs'] ?? 0} | OB 1D: ${record['valid1D'] ?? 0} | OB 4H: ${record['valid4H'] ?? 0} | فرص: ${record['validCoins'] ?? 0}', style: TextStyle(color: secondaryText, fontSize: 11)),
+          subtitle: Text('${_tr('الأزواج','Paires','Pairs')}: ${record['totalPairs'] ?? 0} | OB 1D: ${record['valid1D'] ?? 0} | OB 4H: ${record['valid4H'] ?? 0} | ${_tr('الفرص','Opportunités','Opportunities')}: ${record['validCoins'] ?? 0}', style: TextStyle(color: secondaryText, fontSize: 11)),
           children: savedCoins.whereType<Map>().where((coin) {
             final query = reportSearch.trim().toUpperCase();
             final symbol = (coin['symbol']?.toString() ?? '').toUpperCase();
