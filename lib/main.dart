@@ -1884,7 +1884,7 @@ class _ScannerPageState extends State<ScannerPage> {
           NavigationDestination(icon: Icon(Icons.settings), label: _tr('الإعدادات','Paramètres','Settings')),
         ],
       ),
-    ));
+    )));
   }
 }
 
