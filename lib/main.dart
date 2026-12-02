@@ -502,7 +502,7 @@ class _ScannerPageState extends State<ScannerPage> {
     return result;
   }
   DateTime? lastScanAt;
-  static const Color neon = Color(0xFF39FF14);
+  static const Color neon = Color(0xFF249B55);
   // شروط الفحص التي يختارها المستخدم من نافذة الشروط
   String pairMode = 'usdt';
   String customSymbol = '';
@@ -921,7 +921,7 @@ class _ScannerPageState extends State<ScannerPage> {
         end: Alignment.bottomRight,
         colors: darkMode ? const [Color(0xFF082F1A), Color(0xFF03190D)] : const [Color(0xFFEAF1EB), Color(0xFFDDE8DF)],
       ),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(24),
       border: Border.all(color: neon.withOpacity(darkMode ? .24 : .30), width: 1),
       boxShadow: [BoxShadow(color: Colors.black.withOpacity(darkMode ? .15 : .045), blurRadius: 12, offset: const Offset(0, 4))],
     ),
@@ -1063,7 +1063,7 @@ class _ScannerPageState extends State<ScannerPage> {
           end: Alignment.bottomRight,
           colors: darkMode ? const [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)] : const [Color(0xFFE7EFE8), Color(0xFFDCE8DE), Color(0xFFD3E1D6)],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: darkMode ? neon.withOpacity(.42) : const Color(0xFF75A982), width: 1),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 12, offset: const Offset(0, 4))],
       ),
@@ -1570,7 +1570,7 @@ class _ScannerPageState extends State<ScannerPage> {
     children: [
       _pageHeader(Icons.history, _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
         _tr('جميع الإشعارات مرتبة من الأحدث إلى الأقدم', 'Toutes les notifications, de la plus récente à la plus ancienne', 'All notifications, newest first'),
-        accent: const Color(0xFFFFC857)),
+        accent: conditionAccent),
       if (notificationHistory.isEmpty)
         panel(Text(_tr('لا توجد إشعارات محفوظة بعد', 'Aucune notification enregistrée', 'No saved notifications yet'),
           style: TextStyle(color: secondaryText)))
@@ -1601,7 +1601,7 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFFFFC857)),
+    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: conditionAccent),
     panel(ListTile(
       leading: const Icon(Icons.history, color: neon),
       title: Text(_tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
@@ -1970,7 +1970,7 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: const Color(0xFFB49BFF)),
+    _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: conditionAccent),
     panel(ListTile(
       onTap: _chooseLanguage,
       leading: const Icon(Icons.language, color: neon),
