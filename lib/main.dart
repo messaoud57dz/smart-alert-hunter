@@ -1915,18 +1915,30 @@ class _ScannerPageState extends State<ScannerPage> {
         style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black),
       )),
     ]),
-    panel(Text(_tr('نتائج الفحص الحالية','Résultats actuels','Current scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
-    if (filteredReportCoins.isEmpty)
-      Padding(padding: const EdgeInsets.all(12), child: Text(_tr(_tr('لا توجد عملات تطابق البحث والفلاتر.','Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'),'Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'), style: TextStyle(color: secondaryText)))
-    else
-      ...filteredReportCoins.take(50).map((coin) => panel(Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-          Text('${coin.price} USDT  |  ${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${coin.volume.toStringAsFixed(0)} USDT', style: TextStyle(color: secondaryText)),
-          Text('OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%  |  OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
-        ],
-      ))),
+    panel(ExpansionTile(
+      initiallyExpanded: true,
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      collapsedIconColor: neon,
+      iconColor: neon,
+      title: Text(_tr('نتائج الفحص الحالية','Résultats actuels','Current scan results'),
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      children: [
+        if (filteredReportCoins.isEmpty)
+          Padding(padding: const EdgeInsets.all(12), child: Text(
+            _tr('لا توجد عملات تطابق البحث والفلاتر.','Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'),
+            style: TextStyle(color: secondaryText)))
+        else
+          ...filteredReportCoins.take(50).map((coin) => panel(Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+              Text('${coin.price} USDT  |  ${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${coin.volume.toStringAsFixed(0)} USDT', style: TextStyle(color: secondaryText)),
+              Text('OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%  |  OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
+            ],
+          ))),
+      ],
+    )),
     panel(Text(_tr('سجل الفحوصات السابقة','Historique des analyses','Previous scan history'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
     if (filteredReportHistory.isEmpty)
       Padding(padding: const EdgeInsets.all(12), child: Text(_tr('لا توجد فحوصات محفوظة ضمن هذه الفلاتر.','Aucune analyse enregistrée avec ces filtres.','No saved scans match these filters.'), style: TextStyle(color: secondaryText)))
