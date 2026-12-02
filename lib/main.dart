@@ -1435,7 +1435,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ElevatedButton.icon(
       onPressed: hasAnalysisRun ? () => _navigateToTab(2) : null,
       icon: const Icon(Icons.history), label: Text(_tr('عرض آخر نتائج الفحص','Voir les derniers résultats','View latest scan results')),
-      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: conditionAccent), padding: const EdgeInsets.symmetric(vertical: 14)),
+      style: ElevatedButton.styleFrom(backgroundColor: darkMode ? const Color(0xFF063E1D) : const Color(0xFFDCEFE1), foregroundColor: darkMode ? Colors.white : const Color(0xFF176B3A), side: BorderSide(color: darkMode ? conditionAccent : const Color(0xFF9BCBA5)), padding: const EdgeInsets.symmetric(vertical: 14)),
     ),
     panel(Column(children: [
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
@@ -1480,17 +1480,17 @@ class _ScannerPageState extends State<ScannerPage> {
         margin: const EdgeInsets.fromLTRB(8, 4, 8, 7),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Color(0xFF032A12), Color(0xFF001307)]),
+          gradient: LinearGradient(colors: darkMode ? const [Color(0xFF032A12), Color(0xFF001307)] : const [Color(0xFFF0F7F1), Color(0xFFDCEBDF)]),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: neon.withOpacity(.45), width: 1),
-          boxShadow: [BoxShadow(color: neon.withOpacity(.10), blurRadius: 12, offset: const Offset(0, 3))],
+          border: Border.all(color: darkMode ? neon.withOpacity(.45) : const Color(0xFF9AC5A3), width: 1),
+          boxShadow: [BoxShadow(color: (darkMode ? neon : const Color(0xFF397A4B)).withOpacity(darkMode ? .10 : .08), blurRadius: 12, offset: const Offset(0, 3))],
         ),
         child: Row(children: [
           IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
             onPressed: _goBackToPreviousTab,
-            icon: const Icon(Icons.arrow_forward, color: neon, size: 23),
+            icon: Icon(Icons.arrow_forward, color: darkMode ? neon : const Color(0xFF238A50), size: 23),
             tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
           ),
           const SizedBox(width: 2),
@@ -1507,11 +1507,11 @@ class _ScannerPageState extends State<ScannerPage> {
                         child: Text(f.$2),
                       ),
                       selected: resultFilter == f.$1,
-                      selectedColor: neon,
-                      backgroundColor: const Color(0xFF062713),
-                      side: BorderSide(color: resultFilter == f.$1 ? neon : Colors.white24),
+                      selectedColor: darkMode ? neon : conditionAccent,
+                      backgroundColor: darkMode ? const Color(0xFF062713) : const Color(0xFFE4F0E6),
+                      side: BorderSide(color: resultFilter == f.$1 ? (darkMode ? neon : conditionAccent) : (darkMode ? Colors.white24 : const Color(0xFFA7CDB0))),
                       labelStyle: TextStyle(
-                        color: resultFilter == f.$1 ? Colors.black : Colors.white,
+                        color: resultFilter == f.$1 ? (darkMode ? Colors.black : Colors.white) : (darkMode ? Colors.white : const Color(0xFF234B31)),
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
