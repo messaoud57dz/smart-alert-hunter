@@ -1259,7 +1259,82 @@ class _ScannerPageState extends State<ScannerPage> {
     }
   }
 
-  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => Container(
+  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => const SizedBox(height: 124);
+
+  Widget _fixedTopBanner() {
+    if (selectedTab == 0) {
+      return Container(
+        margin: const EdgeInsets.only(top: 6),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: darkMode ? const Color(0xFF32C96A) : const Color(0xFF78A989), width: 1.2),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: darkMode
+                ? const [Color(0xFF062A18), Color(0xFF00150B), Color(0xFF0A321D)]
+                : const [Color(0xFFE5F5E9), Color(0xFFF8FCF8), Color(0xFFDCEDE0)],
+          ),
+        ),
+        child: AspectRatio(
+          aspectRatio: 3,
+          child: Image.asset(
+            darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            errorBuilder: (context, error, stackTrace) => Center(
+              child: Text('SMART ALERT HUNTER', style: TextStyle(color: primaryText, fontWeight: FontWeight.w900)),
+            ),
+          ),
+        ),
+      );
+    }
+    final accent = _pageAccentForTab();
+    final title = selectedTab == 2
+        ? _tr('آخر نتائج الفحص', 'Derniers résultats d’analyse', 'Latest scan results')
+        : _pageTitle();
+    final subtitle = selectedTab == 2
+        ? _tr('العملات ذات مناطق الطلب الصالحة مرتبة حسب الأقرب','Paires avec zones de demande valides, classées par proximité','Valid demand zones ranked by nearest distance')
+        : selectedTab == 1
+            ? _tr('تحكم في أزواج التداول والسعر والسيولة والفريمات','Réglez les paires, le prix, la liquidité et les unités','Control pairs, price, liquidity and timeframes')
+            : selectedTab == 3
+                ? _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones')
+                : selectedTab == 4
+                    ? _tr('تقارير الفحص وسجل النتائج السابقة','Rapports d’analyse et historique des résultats','Scan reports and previous results')
+                    : selectedTab == 5
+                        ? _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language and appearance')
+                        : _tr('جميع الإشعارات مرتبة من الأحدث إلى الأقدم','Toutes les notifications, de la plus récente à la plus ancienne','All notifications, newest first');
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: darkMode
+              ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)]
+              : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!],
+        ),
+        border: Border.all(color: accent.withOpacity(darkMode ? .72 : .58), width: 1.15),
+        boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .10 : .06), blurRadius: 12, offset: const Offset(0, 3))],
+      ),
+      child: Row(children: [
+        Container(width: 46, height: 46, decoration: BoxDecoration(color: accent.withOpacity(darkMode ? .16 : .12), borderRadius: BorderRadius.circular(17)), child: Icon(selectedTab == 2 ? Icons.candlestick_chart : selectedTab == 3 ? Icons.notifications_active : selectedTab == 4 ? Icons.assessment : selectedTab == 5 ? Icons.tune : selectedTab == 6 ? Icons.history : Icons.analytics, color: accent, size: 25)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: primaryText, fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: secondaryText, fontSize: 11.5, height: 1.25)),
+        ])),
+        const SizedBox(width: 8),
+        SizedBox(width: 42, height: 42, child: CustomPaint(painter: _MiniMarketArtwork(accent: accent))),
+      ]),
+    );
+  }
+
+  Widget _pageHeader_REMOVED(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => Container(
     margin: const EdgeInsets.fromLTRB(4, 8, 4, 12),
     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
     decoration: BoxDecoration(
@@ -1312,40 +1387,7 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 124), children: [
-    Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: darkMode ? const Color(0xFF36C96A) : const Color(0xFF79A989),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: (darkMode ? const Color(0xFF20D65A) : const Color(0xFF527F60)).withOpacity(.15),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: AspectRatio(
-        aspectRatio: 3,
-        child: Image.asset(
-          darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
-          width: double.infinity,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-          errorBuilder: (context, error, stackTrace) => Center(
-            child: Text(
-              _tr('تعذر تحميل صورة الرأس', 'Impossible de charger l’image d’en-tête', 'Unable to load header image'),
-              style: TextStyle(color: primaryText),
-            ),
-          ),
-        ),
-      ),
-    ),
+    const SizedBox(height: 132),
     panel(Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.verified, color: conditionAccent),
@@ -2277,21 +2319,21 @@ class _ScannerPageState extends State<ScannerPage> {
       onWillPop: _handleSystemBack,
       child: Scaffold(
       backgroundColor: pageBackground,
-      appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(
-        title: Text(_pageTitle(), style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2)),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: darkMode ? Color.lerp(const Color(0xFF00220D), headerAccent, .22)! : Color.lerp(const Color(0xFFE2F1E5), headerAccent, .16)!,
-        foregroundColor: primaryText,
-      ),
+      appBar: null,
       body: SafeArea(
-        top: selectedTab == 0,
+        top: false,
         bottom: false,
         child: Stack(children: [
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(painter: _TradingBackdropPainter(darkMode)),
             ),
+          ),
+          Positioned(
+            top: 0,
+            left: 12,
+            right: 12,
+            child: SafeArea(top: true, bottom: false, child: _fixedTopBanner()),
           ),
           IndexedStack(index: selectedTab, children: pages),
           if (selectedTab != 2)
