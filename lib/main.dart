@@ -1094,7 +1094,7 @@ class _ScannerPageState extends State<ScannerPage> {
         Widget choice<T>(String title, T value, T current, ValueChanged<T> change) => RadioListTile<T>(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          activeColor: neon,
+          activeColor: darkMode ? neon : const Color(0xFF23843A),
           title: Text(_label(title), style: TextStyle(color: primaryText, fontSize: 13)),
           value: value,
           groupValue: current,
@@ -1152,7 +1152,7 @@ class _ScannerPageState extends State<ScannerPage> {
               Expanded(child: OutlinedButton.icon(
                 onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
-                style: OutlinedButton.styleFrom(foregroundColor: neon, side: const BorderSide(color: neon)),
+                style: OutlinedButton.styleFrom(foregroundColor: darkMode ? neon : const Color(0xFF23843A), side: BorderSide(color: darkMode ? neon : const Color(0xFF23843A))),
               )),
               const SizedBox(width: 8),
               Expanded(child: ElevatedButton.icon(
