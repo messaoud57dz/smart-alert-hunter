@@ -2004,8 +2004,15 @@ class _ScannerPageState extends State<ScannerPage> {
     required bool selected,
     required VoidCallback onTap,
   }) {
-    final inactiveColor = darkMode ? Colors.white70 : const Color(0xFF52675A);
-    final selectedTextColor = darkMode ? Colors.white : const Color(0xFF12351D);
+    final inactiveColor = darkMode
+        ? const Color(0xFFB8C9BE)
+        : const Color(0xFF52675A);
+    final selectedTextColor = darkMode
+        ? Colors.white
+        : const Color(0xFF12351D);
+    final selectedIconColor = darkMode
+        ? const Color(0xFFE7FFEC)
+        : const Color(0xFF16713A);
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
@@ -2024,28 +2031,33 @@ class _ScannerPageState extends State<ScannerPage> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: darkMode
-                            ? const [Color(0xFF20C653), Color(0xFF075B2A)]
-                            : const [Color(0xFFD8F4DE), Color(0xFF9ADBA8)],
+                            ? const [Color(0xFF168B43), Color(0xFF07552B)]
+                            : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)],
                       )
                     : null,
                 color: selected
                     ? null
-                    : (darkMode ? const Color(0x00102018) : const Color(0x00FFFFFF)),
+                    : (darkMode
+                        ? const Color(0x00102018)
+                        : const Color(0x00FFFFFF)),
                 borderRadius: BorderRadius.circular(28),
                 border: selected
                     ? Border.all(
                         color: darkMode
-                            ? const Color(0xFF43FF70)
-                            : const Color(0xFF8CCF9A),
+                            ? const Color(0xFF39C968)
+                            : const Color(0xFF9BCBA5),
                         width: 1.1,
                       )
                     : null,
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: const Color(0xFF39FF14).withOpacity(darkMode ? .28 : .12),
-                          blurRadius: darkMode ? 17 : 10,
-                          spreadRadius: darkMode ? 1 : 0,
+                          color: darkMode
+                              ? const Color(0xFF22C55E).withOpacity(.18)
+                              : const Color(0xFF5A9B69).withOpacity(.10),
+                          blurRadius: darkMode ? 14 : 9,
+                          spreadRadius: 0,
+                          offset: const Offset(0, 2),
                         ),
                       ]
                     : const [],
@@ -2056,9 +2068,7 @@ class _ScannerPageState extends State<ScannerPage> {
                   Icon(
                     icon,
                     size: 27,
-                    color: selected
-                        ? (darkMode ? const Color(0xFFB9FFCB) : const Color(0xFF16833C))
-                        : inactiveColor,
+                    color: selected ? selectedIconColor : inactiveColor,
                   ),
                   const SizedBox(height: 3),
                   Text(
