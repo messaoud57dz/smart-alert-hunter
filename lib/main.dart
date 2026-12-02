@@ -169,14 +169,10 @@ class _ScannerPageState extends State<ScannerPage> {
       'تقدم تحليل الأزواج': ['Progression de l’analyse des paires', 'Pair analysis progress'],
       'زوج مفحوص': ['Paires filtrées', 'Pairs filtered'],
       'إجمالي مناطق OB': ['Total des zones OB', 'Total OB zones'],
-      'مسافة ${p.toStringAsFixed(0)}% أو أقل': ['Distance de ${p.toStringAsFixed(0)}% ou moins', '${p.toStringAsFixed(0)}% distance or less'],
       'بدون حد أعلى': ['Sans limite supérieure', 'No upper limit'],
       'تحليل الفريمين 1D + 4H': ['Analyser les deux unités 1D + 4H', 'Analyze both timeframes 1D + 4H'],
       'تحليل يومي فقط (1D)': ['Journalier uniquement (1D)', 'Daily only (1D)'],
       'تحليل أربع ساعات فقط (4H)': ['4 heures uniquement (4H)', '4 hours only (4H)'],
-      'بدون شرط اقتراب': ['Sans condition de proximité', 'No proximity condition'],
-      'منطقة OB اليومية (1D)': ['Zone OB journalière (1D)', 'Daily OB zone (1D)'],
-      'منطقة OB أربع ساعات (4H)': ['Zone OB de 4 heures (4H)', '4-hour OB zone (4H)'],
       'المنطقتان معاً (1D + 4H)': ['Les deux zones (1D + 4H)', 'Both zones (1D + 4H)'],
     };
     final translated = translations[value];
