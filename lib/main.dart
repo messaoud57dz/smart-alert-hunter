@@ -166,7 +166,7 @@ class _ScannerPageState extends State<ScannerPage> {
     return appLanguage == 'fr' ? translated[0] : appLanguage == 'en' ? translated[1] : value;
   }
 
-  Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFF1F8F2);
+  Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFE6EEE7);
   Color get primaryText => darkMode ? Colors.white : const Color(0xFF12351D);
   Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
 
@@ -885,7 +885,7 @@ class _ScannerPageState extends State<ScannerPage> {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: darkMode ? const [Color(0xFF082F1A), Color(0xFF03190D)] : const [Color(0xFFFFFFFF), Color(0xFFEAF6ED)],
+        colors: darkMode ? const [Color(0xFF082F1A), Color(0xFF03190D)] : const [Color(0xFFEAF1EB), Color(0xFFDDE8DF)],
       ),
       borderRadius: BorderRadius.circular(18),
       border: Border.all(color: neon.withOpacity(darkMode ? .24 : .30), width: 1),
@@ -901,14 +901,14 @@ class _ScannerPageState extends State<ScannerPage> {
         margin: const EdgeInsets.symmetric(horizontal: 3),
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
         decoration: BoxDecoration(
-          color: const Color(0xFF03250F),
+          color: darkMode ? const Color(0xFF03250F) : const Color(0xFFDCE9DE),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: neon.withOpacity(.75)),
+          border: Border.all(color: darkMode ? neon.withOpacity(.75) : const Color(0xFF76B783)),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: neon, size: 20),
+            Icon(icon, color: darkMode ? neon : const Color(0xFF23843A), size: 20),
             const SizedBox(height: 3),
             Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
             const SizedBox(height: 2),
@@ -1313,7 +1313,7 @@ class _ScannerPageState extends State<ScannerPage> {
             value: analysisProgress,
             minHeight: 10,
             color: neon,
-            backgroundColor: Colors.white12,
+            backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
           ),
         ),
         const SizedBox(height: 6),
@@ -1330,7 +1330,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
     panel(Column(children: [
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
-      if (displayedCoins.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: Colors.white70)))
+      if (displayedCoins.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text('لا توجد نتائج محفوظة بعد', style: TextStyle(color: darkMode ? Colors.white70 : secondaryText)))
       else ...displayedCoins.take(3).map((c) => Row(children: [
         Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
         Text(c.price.toString(), style: TextStyle(color: primaryText)),
