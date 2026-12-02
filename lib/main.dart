@@ -1304,19 +1304,15 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 112), children: [
     Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
       height: 218,
+      margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: darkMode
-              ? const [Color(0xFF123D2A), Color(0xFF082719), Color(0xFF03170F)]
-              : const [Color(0xFFE4EEE5), Color(0xFFD5E3D8), Color(0xFFC9DCCF)],
+        border: Border.all(
+          color: darkMode ? const Color(0xFF36C96A) : const Color(0xFF79A989),
+          width: 1.2,
         ),
-        border: Border.all(color: darkMode ? const Color(0xFF36C96A) : const Color(0xFF79A989), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: (darkMode ? const Color(0xFF20D65A) : const Color(0xFF527F60)).withOpacity(.15),
@@ -1325,87 +1321,17 @@ class _ScannerPageState extends State<ScannerPage> {
           ),
         ],
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(child: CustomPaint(painter: _GeometricWavesPainter(darkMode))),
-          PositionedDirectional(
-            top: -18,
-            end: -12,
-            child: Icon(Icons.auto_awesome, size: 94, color: (darkMode ? Colors.white : const Color(0xFF28613A)).withOpacity(.07)),
+      child: Image.asset(
+        darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
+        width: double.infinity,
+        height: 218,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => Center(
+          child: Text(
+            _tr('تعذر تحميل صورة الرأس', 'Impossible de charger l’image d’en-tête', 'Unable to load header image'),
+            style: TextStyle(color: primaryText),
           ),
-          PositionedDirectional(
-            bottom: -24,
-            start: -12,
-            child: Icon(Icons.show_chart_rounded, size: 112, color: (darkMode ? const Color(0xFF55E77C) : const Color(0xFF398552)).withOpacity(.10)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.insights_rounded, color: darkMode ? const Color(0xFF70F28D) : const Color(0xFF267542), size: 23),
-                    const SizedBox(width: 9),
-                    Flexible(
-                      child: Text(
-                        'SMART ALERT HUNTER',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: darkMode ? Colors.white : const Color(0xFF173D27),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 19,
-                          letterSpacing: 1.15,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('🐂', style: const TextStyle(fontSize: 19)),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                Text(
-                  _tr('مركز صيد الفرص الذكي', 'Centre intelligent de détection', 'Smart Opportunity Center'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: darkMode ? Colors.white : const Color(0xFF173D27),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 23,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  _tr('راقب مناطق ICT Bullish OB على 1D و4H', 'Surveillez les zones ICT Bullish OB en 1D et 4H', 'Track ICT Bullish OB zones on 1D and 4H'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: darkMode ? Colors.white.withOpacity(.82) : const Color(0xFF405D49),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 9),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: (darkMode ? Colors.black : Colors.white).withOpacity(.10),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: (darkMode ? Colors.white : const Color(0xFF527F60)).withOpacity(.22)),
-                  ),
-                  child: Text(
-                    _tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: darkMode ? const Color(0xFFFFD66B) : const Color(0xFF765A16),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     ),
     panel(Column(children: [
@@ -1452,12 +1378,65 @@ class _ScannerPageState extends State<ScannerPage> {
       _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
       _metric((obZones1D.values.where(isValidZone).length + obZones4H.values.where(isValidZone).length).toString(), _tr('إجمالي مناطق OB','Total des zones OB','Total OB zones'), Icons.check_circle),
     ]),
-    panel(Row(children: [
-      const Icon(Icons.access_time, color: conditionAccent),
-      const SizedBox(width: 8),
-      Expanded(child: Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${lastScanAt == null ? _tr('لم يتم الفحص بعد','Aucune analyse pour le moment','Not scanned yet') : _formatScanTime(lastScanAt!)}', style: TextStyle(color: primaryText))),
-      if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: conditionAccent)),
-    ])),
+    panel(Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(
+            child: Text(
+              _tr('تقدم تحليل الأزواج', 'Progression de l’analyse des paires', 'Pair analysis progress'),
+              style: TextStyle(color: primaryText, fontWeight: FontWeight.bold),
+            ),
+          ),
+          Text(
+            '${(analysisProgress * 100).round()}%',
+            style: const TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 17),
+          ),
+        ]),
+        const SizedBox(height: 9),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(
+            value: analysisProgress,
+            minHeight: 10,
+            color: conditionAccent,
+            backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            '${analyzedSymbols.length} / ${coins.length} ${_tr('زوج تم تحليله', 'paires analysées', 'pairs analyzed')}',
+            style: TextStyle(color: secondaryText, fontSize: 11),
+          ),
+        ),
+        const Divider(height: 20),
+        Row(children: [
+          const Icon(Icons.access_time, color: conditionAccent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${_tr('آخر فحص', 'Dernière analyse', 'Last scan')}: ${lastScanAt == null ? _tr('لم يتم الفحص بعد', 'Aucune analyse pour le moment', 'Not scanned yet') : _formatScanTime(lastScanAt!)}',
+              style: TextStyle(color: primaryText),
+            ),
+          ),
+          if (loading || analyzing)
+            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: conditionAccent)),
+        ]),
+      ],
+    )),
+    ElevatedButton.icon(
+      onPressed: hasAnalysisRun ? () => _navigateToTab(2) : null,
+      icon: const Icon(Icons.history),
+      label: Text(_tr('عرض آخر نتائج الفحص', 'Voir les derniers résultats', 'View latest scan results')),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: darkMode ? const Color(0xFF063E1D) : const Color(0xFFDCEFE1),
+        foregroundColor: darkMode ? Colors.white : const Color(0xFF176B3A),
+        side: BorderSide(color: darkMode ? conditionAccent : const Color(0xFF9BCBA5)),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+      ),
+    ),
     panel(Row(children: [
       Icon(continuousObMonitoringEnabled ? Icons.cloud_done : Icons.cloud_off,
           color: continuousObMonitoringEnabled ? conditionAccent : secondaryText),
@@ -1494,11 +1473,6 @@ class _ScannerPageState extends State<ScannerPage> {
         ),
       ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
-    ElevatedButton.icon(
-      onPressed: hasAnalysisRun ? () => _navigateToTab(2) : null,
-      icon: const Icon(Icons.history), label: Text(_tr('عرض آخر نتائج الفحص','Voir les derniers résultats','View latest scan results')),
-      style: ElevatedButton.styleFrom(backgroundColor: darkMode ? const Color(0xFF063E1D) : const Color(0xFFDCEFE1), foregroundColor: darkMode ? Colors.white : const Color(0xFF176B3A), side: BorderSide(color: darkMode ? conditionAccent : const Color(0xFF9BCBA5)), padding: const EdgeInsets.symmetric(vertical: 14)),
-    ),
     panel(Column(children: [
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
       if (displayedCoins.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_tr('لا توجد نتائج محفوظة بعد','Aucun résultat enregistré pour le moment','No saved results yet'), style: TextStyle(color: darkMode ? Colors.white70 : secondaryText)))
@@ -2211,7 +2185,7 @@ class _ScannerPageState extends State<ScannerPage> {
               curve: Curves.easeOutCubic,
               height: 68,
               decoration: BoxDecoration(
-                gradient: selected && !transparent
+                gradient: selected
                     ? LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -2226,7 +2200,7 @@ class _ScannerPageState extends State<ScannerPage> {
                         ? const Color(0x00102018)
                         : const Color(0x00FFFFFF)),
                 borderRadius: BorderRadius.circular(28),
-                border: selected && !transparent
+                border: selected
                     ? Border.all(
                         color: darkMode
                             ? const Color(0xFF39C968)
@@ -2234,7 +2208,7 @@ class _ScannerPageState extends State<ScannerPage> {
                         width: 1.1,
                       )
                     : null,
-                boxShadow: selected && !transparent
+                boxShadow: selected
                     ? [
                         BoxShadow(
                           color: darkMode
