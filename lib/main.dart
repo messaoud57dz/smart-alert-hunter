@@ -1372,7 +1372,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => const SizedBox(height: 124);
 
   Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 124), children: [
-    const SizedBox(height: 132),
+    const SizedBox(height: 160),
     panel(Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.verified, color: conditionAccent),
