@@ -1629,7 +1629,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ],
   );
 
-  Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
+  Widget alertsView() => ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 112), children: [
     _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: conditionAccent),
     panel(ListTile(
       leading: const Icon(Icons.history, color: neon),
@@ -1904,7 +1904,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ]));
   }
 
-  Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
+  Widget reportsView() => ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 112), children: [
     _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
       style: TextStyle(color: primaryText),
