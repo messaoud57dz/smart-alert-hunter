@@ -213,11 +213,20 @@ class _ScannerPageState extends State<ScannerPage> {
     if (!mounted || openAlertsFromNotification.value != 3) return;
     _navigateToTab(3);
     openAlertsFromNotification.value = null;
+    _restoreNotificationHistory();
+  }
+
+  void _handleNotificationSymbolCopy() {
+    final symbol = notificationSymbolToCopy.value;
+    if (!mounted || symbol == null || symbol.isEmpty) return;
+    notificationSymbolToCopy.value = null;
+    _copyNotificationSymbol(symbol);
   }
 
   @override
   void dispose() {
-    openAlertsFromNotification.removeListener(_handleNotificationNavigation);\n    notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
+    openAlertsFromNotification.removeListener(_handleNotificationNavigation);
+    notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
     super.dispose();
   }
 
@@ -1198,7 +1207,8 @@ class _ScannerPageState extends State<ScannerPage> {
       case 1: return _tr('معايير الصيد', 'Critères de détection', 'Hunt Criteria');
       case 3: return _tr('مركز التنبيهات', 'Centre des alertes', 'Alert Center');
       case 4: return _tr('سجل التحليل', 'Historique d’analyse', 'Analysis History');
-      case 5: return _tr('التخصيص والإعدادات', 'Personnalisation', 'Preferences');\n      case 6: return _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history');
+      case 5: return _tr('التخصيص والإعدادات', 'Personnalisation', 'Preferences');
+      case 6: return _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history');
       default: return _tr('مركز صيد الفرص', 'Centre de détection', 'Opportunity Center');
     }
   }
@@ -1688,7 +1698,8 @@ class _ScannerPageState extends State<ScannerPage> {
         four?.low, four?.high, four?.distance,
       ]);
     }
-    final csv = rows.map((row) => row.map(_csvCell).join(',')).join('\r\n');
+    final csv = rows.map((row) => row.map(_csvCell).join(',')).join('\r
+');
     await Clipboard.setData(ClipboardData(text: csv));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1984,6 +1995,7 @@ class _ScannerPageState extends State<ScannerPage> {
       alertsView(),
       reportsView(),
       settingsView(),
+      notificationHistoryView(),
     ];
     return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: WillPopScope(
       onWillPop: _handleSystemBack,
