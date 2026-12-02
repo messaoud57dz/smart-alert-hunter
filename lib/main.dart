@@ -74,7 +74,7 @@ class SmartAlertApp extends StatelessWidget {
             builder: (context, language, _) => DefaultTextStyle(
               style: language == 'ar'
                   ? ArabicTextStyle(arabicFont: ArabicFont.dubai)
-                  : GoogleFonts.plusJakartaSans(),
+                  : GoogleFonts.nunito(),
               child: const ScannerPage(),
             ),
           ),
@@ -945,7 +945,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
 
   Widget panel(Widget child) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       gradient: LinearGradient(
@@ -1258,7 +1258,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
   Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => Container(
-    margin: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+    margin: const EdgeInsets.fromLTRB(4, 8, 4, 12),
     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(22),
@@ -1266,8 +1266,16 @@ class _ScannerPageState extends State<ScannerPage> {
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
         colors: darkMode
-            ? const [Color(0xFF0A4825), Color(0xFF032113), Color(0xFF00150B)]
-            : const [Color(0xFFE5F7E9), Color(0xFFFFFFFF), Color(0xFFD9F0DF)],
+            ? [
+                Color.lerp(const Color(0xFF00150B), accent, .34)!,
+                Color.lerp(const Color(0xFF032113), accent, .18)!,
+                const Color(0xFF00150B),
+              ]
+            : [
+                Color.lerp(const Color(0xFFE5F7E9), accent, .20)!,
+                Colors.white,
+                Color.lerp(const Color(0xFFD9F0DF), accent, .13)!,
+              ],
       ),
       border: Border.all(color: accent.withOpacity(.48)),
       boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .12 : .08), blurRadius: 16, offset: const Offset(0, 5))],
@@ -1301,7 +1309,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
   );
 
-  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 132), children: [
+  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 124), children: [
     Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
@@ -1439,6 +1447,16 @@ class _ScannerPageState extends State<ScannerPage> {
         padding: const EdgeInsets.symmetric(vertical: 14),
       ),
     ),
+    panel(Column(children: [
+      Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
+      if (displayedCoins.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_tr('لا توجد نتائج محفوظة بعد','Aucun résultat enregistré pour le moment','No saved results yet'), style: TextStyle(color: darkMode ? Colors.white70 : secondaryText)))
+      else ...displayedCoins.take(3).map((c) => Row(children: [
+        Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+        Text(c.price.toString(), style: TextStyle(color: primaryText)),
+        const SizedBox(width: 8),
+        Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: conditionAccent)),
+      ])),
+    ])),
     panel(Row(children: [
       Icon(continuousObMonitoringEnabled ? Icons.cloud_done : Icons.cloud_off,
           color: continuousObMonitoringEnabled ? conditionAccent : secondaryText),
@@ -1453,20 +1471,10 @@ class _ScannerPageState extends State<ScannerPage> {
           style: TextStyle(color: continuousObMonitoringEnabled ? conditionAccent : secondaryText, fontWeight: FontWeight.bold, fontSize: 11)),
     ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
-    panel(Column(children: [
-      Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
-      if (displayedCoins.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_tr('لا توجد نتائج محفوظة بعد','Aucun résultat enregistré pour le moment','No saved results yet'), style: TextStyle(color: darkMode ? Colors.white70 : secondaryText)))
-      else ...displayedCoins.take(3).map((c) => Row(children: [
-        Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
-        Text(c.price.toString(), style: TextStyle(color: primaryText)),
-        const SizedBox(width: 8),
-        Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: conditionAccent)),
-      ])),
-    ])),
   ]);
 
-  Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    _pageHeader(Icons.tune, _tr('معايير الصيد','Critères de détection','Hunt Criteria'), _tr('تحكم في أزواج التداول والسعر والسيولة والفريمات','Réglez les paires, le prix, la liquidité et les unités','Control pairs, price, liquidity and timeframes')),
+  Widget conditionsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
+    _pageHeader(Icons.tune, _tr('معايير الصيد','Critères de détection','Hunt Criteria'), _tr('تحكم في أزواج التداول والسعر والسيولة والفريمات','Réglez les paires, le prix, la liquidité et les unités','Control pairs, price, liquidity and timeframes'), accent: const Color(0xFFB58CFF)),
     panel(Text(_tr('ملخص معايير الفحص','Résumé des critères','Scan criteria summary'), style: TextStyle(color: primaryText, fontSize: 17, fontWeight: FontWeight.bold))),
     panel(Text(_conditionsSummary(), style: TextStyle(color: primaryText))),
     ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: Text(_tr('تعديل شروط الفحص','Modifier les conditions','Edit scan conditions'))),
@@ -1477,7 +1485,7 @@ class _ScannerPageState extends State<ScannerPage> {
     SafeArea(
       bottom: false,
       child: Column(children: [
-        _pageHeader(Icons.candlestick_chart, _tr('فرص التداول','Opportunités','Trading Opportunities'), _tr('العملات ذات مناطق الطلب الصالحة مرتبة حسب الأقرب','Paires avec zones de demande valides, classées par proximité','Valid demand zones ranked by nearest distance')),
+        _pageHeader(Icons.candlestick_chart, _tr('فرص التداول','Opportunités','Trading Opportunities'), _tr('العملات ذات مناطق الطلب الصالحة مرتبة حسب الأقرب','Paires avec zones de demande valides, classées par proximité','Valid demand zones ranked by nearest distance'), accent: const Color(0xFFFFB547)),
         if (loading || analyzing) const Padding(padding: EdgeInsets.only(bottom: 6), child: LinearProgressIndicator(minHeight: 2, color: neon, backgroundColor: Colors.white12)),
       ]),
     ),
@@ -1583,11 +1591,11 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
   Widget notificationHistoryView() => ListView(
-    padding: const EdgeInsets.all(8),
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 120),
     children: [
       _pageHeader(Icons.history, _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
         _tr('جميع الإشعارات مرتبة من الأحدث إلى الأقدم', 'Toutes les notifications, de la plus récente à la plus ancienne', 'All notifications, newest first'),
-        accent: conditionAccent),
+        accent: const Color(0xFF42C7D8)),
       TextField(
         style: TextStyle(color: primaryText),
         decoration: InputDecoration(
@@ -1629,8 +1637,8 @@ class _ScannerPageState extends State<ScannerPage> {
     ],
   );
 
-  Widget alertsView() => ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 112), children: [
-    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: conditionAccent),
+  Widget alertsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
+    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFF35C978)),
     panel(ListTile(
       leading: const Icon(Icons.history, color: neon),
       title: Text(_tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
@@ -1904,7 +1912,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ]));
   }
 
-  Widget reportsView() => ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 112), children: [
+  Widget reportsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
     _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
       style: TextStyle(color: primaryText),
@@ -2110,8 +2118,8 @@ class _ScannerPageState extends State<ScannerPage> {
     }
   }
 
-  Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: conditionAccent),
+  Widget settingsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
+    _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: const Color(0xFFD28BFF)),
     panel(ListTile(
       onTap: _chooseLanguage,
       leading: const Icon(Icons.language, color: neon),
@@ -2239,8 +2247,21 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
+  Color _pageAccentForTab() {
+    switch (selectedTab) {
+      case 1: return const Color(0xFFB58CFF);
+      case 2: return const Color(0xFFFFB547);
+      case 3: return const Color(0xFF35C978);
+      case 4: return const Color(0xFF55B6FF);
+      case 5: return const Color(0xFFD28BFF);
+      case 6: return const Color(0xFF42C7D8);
+      default: return conditionAccent;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final headerAccent = _pageAccentForTab();
     final pages = [
       homeView(),
       conditionsView(),
@@ -2258,7 +2279,7 @@ class _ScannerPageState extends State<ScannerPage> {
         title: Text(_pageTitle(), style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2)),
         centerTitle: true,
         elevation: 0,
-        backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5),
+        backgroundColor: darkMode ? Color.lerp(const Color(0xFF00220D), headerAccent, .22)! : Color.lerp(const Color(0xFFE2F1E5), headerAccent, .16)!,
         foregroundColor: primaryText,
       ),
       body: SafeArea(
