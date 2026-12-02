@@ -1223,40 +1223,112 @@ class _ScannerPageState extends State<ScannerPage> {
   );
 
   Widget homeView() => ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12), children: [
-    panel(Container(
+    Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 14),
+      margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
+      height: 218,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: neon.withOpacity(.55), width: 1.1),
-        boxShadow: [BoxShadow(color: neon.withOpacity(.16), blurRadius: 18, spreadRadius: 1)],
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF06451D), Color(0xFF001307), Color(0xFF03250F)],
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: darkMode
+              ? const [Color(0xFF123D2A), Color(0xFF082719), Color(0xFF03170F)]
+              : const [Color(0xFFE4EEE5), Color(0xFFD5E3D8), Color(0xFFC9DCCF)],
         ),
+        border: Border.all(color: darkMode ? const Color(0xFF36C96A) : const Color(0xFF79A989), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: (darkMode ? const Color(0xFF20D65A) : const Color(0xFF527F60)).withOpacity(.15),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
+          ),
+        ],
       ),
-      child: Stack(children: [
-        PositionedDirectional(
-          top: 0,
-          end: 0,
-          child: Icon(Icons.trending_up, color: neon.withOpacity(.22), size: 54),
-        ),
-        PositionedDirectional(
-          bottom: 0,
-          start: 0,
-          child: Icon(Icons.bar_chart, color: neon.withOpacity(.22), size: 42),
-        ),
-        Column(children: [
-          Text(_tr('🐂  SMART ALERT HUNTER', '🐂  SMART ALERT HUNTER', '🐂  SMART ALERT HUNTER'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 1.0)),
-          const SizedBox(height: 8),
-          Text(_tr('مركز صيد الفرص الذكي', 'Centre intelligent de détection', 'Smart Opportunity Center'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22)),
-          const SizedBox(height: 4),
-          Text(_tr('راقب مناطق ICT Bullish OB على 1D و4H', 'Surveillez les zones ICT Bullish OB en 1D et 4H', 'Track ICT Bullish OB zones on 1D and 4H'), textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withOpacity(.82), fontSize: 12)),
-          Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
-        ]),
-      ]),
-    )),
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _GeometricWavesPainter(darkMode))),
+          PositionedDirectional(
+            top: -18,
+            end: -12,
+            child: Icon(Icons.auto_awesome, size: 94, color: (darkMode ? Colors.white : const Color(0xFF28613A)).withOpacity(.07)),
+          ),
+          PositionedDirectional(
+            bottom: -24,
+            start: -12,
+            child: Icon(Icons.show_chart_rounded, size: 112, color: (darkMode ? const Color(0xFF55E77C) : const Color(0xFF398552)).withOpacity(.10)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.insights_rounded, color: darkMode ? const Color(0xFF70F28D) : const Color(0xFF267542), size: 23),
+                    const SizedBox(width: 9),
+                    Flexible(
+                      child: Text(
+                        'SMART ALERT HUNTER',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: darkMode ? Colors.white : const Color(0xFF173D27),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 19,
+                          letterSpacing: 1.15,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text('🐂', style: const TextStyle(fontSize: 19)),
+                  ],
+                ),
+                const SizedBox(height: 15),
+                Text(
+                  _tr('مركز صيد الفرص الذكي', 'Centre intelligent de détection', 'Smart Opportunity Center'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: darkMode ? Colors.white : const Color(0xFF173D27),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 23,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  _tr('راقب مناطق ICT Bullish OB على 1D و4H', 'Surveillez les zones ICT Bullish OB en 1D et 4H', 'Track ICT Bullish OB zones on 1D and 4H'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: darkMode ? Colors.white.withOpacity(.82) : const Color(0xFF405D49),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (darkMode ? Colors.black : Colors.white).withOpacity(.10),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: (darkMode ? Colors.white : const Color(0xFF527F60)).withOpacity(.22)),
+                  ),
+                  child: Text(
+                    _tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: darkMode ? const Color(0xFFFFD66B) : const Color(0xFF765A16),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
     panel(Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.verified, color: neon),
@@ -1888,6 +1960,67 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 }
 
+
+
+class _GeometricWavesPainter extends CustomPainter {
+  final bool darkMode;
+
+  const _GeometricWavesPainter(this.darkMode);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final waveA = Paint()
+      ..color = (darkMode ? const Color(0xFF2ACB69) : const Color(0xFF7EAA88)).withOpacity(darkMode ? .15 : .19)
+      ..style = PaintingStyle.fill;
+    final waveB = Paint()
+      ..color = (darkMode ? const Color(0xFF75E99A) : const Color(0xFF5F9670)).withOpacity(darkMode ? .10 : .13)
+      ..style = PaintingStyle.fill;
+    final outline = Paint()
+      ..color = (darkMode ? const Color(0xFF7AF0A0) : const Color(0xFF4C8B5E)).withOpacity(.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+
+    final first = Path()
+      ..moveTo(0, size.height * .58)
+      ..cubicTo(size.width * .24, size.height * .35, size.width * .40, size.height * .82, size.width * .68, size.height * .55)
+      ..cubicTo(size.width * .82, size.height * .40, size.width * .91, size.height * .45, size.width, size.height * .30)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(first, waveA);
+
+    final second = Path()
+      ..moveTo(0, size.height * .78)
+      ..cubicTo(size.width * .22, size.height * .55, size.width * .48, size.height * .96, size.width * .72, size.height * .70)
+      ..cubicTo(size.width * .84, size.height * .57, size.width * .92, size.height * .65, size.width, size.height * .50)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(second, waveB);
+
+    final topArc = Path()
+      ..moveTo(0, size.height * .24)
+      ..cubicTo(size.width * .24, size.height * .02, size.width * .47, size.height * .42, size.width * .73, size.height * .18)
+      ..cubicTo(size.width * .86, size.height * .07, size.width * .94, size.height * .14, size.width, size.height * .04);
+    canvas.drawPath(topArc, outline);
+
+    final lowerArc = Path()
+      ..moveTo(0, size.height * .88)
+      ..cubicTo(size.width * .28, size.height * .64, size.width * .50, size.height * 1.04, size.width * .78, size.height * .78)
+      ..cubicTo(size.width * .88, size.height * .68, size.width * .95, size.height * .75, size.width, size.height * .63);
+    canvas.drawPath(lowerArc, outline);
+
+    final dotPaint = Paint()..color = outline.color;
+    for (var i = 0; i < 7; i++) {
+      final x = size.width * (.10 + i * .13);
+      final y = size.height * (.18 + (i.isEven ? .05 : .0));
+      canvas.drawCircle(Offset(x, y), 1.8, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GeometricWavesPainter oldDelegate) => oldDelegate.darkMode != darkMode;
+}
 
 class _MiniMarketArtwork extends CustomPainter {
   final Color accent;
