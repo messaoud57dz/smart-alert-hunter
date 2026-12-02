@@ -821,13 +821,17 @@ class _ScannerPageState extends State<ScannerPage> {
 
 
   Widget panel(Widget child) => Container(
-    margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
-    padding: const EdgeInsets.all(13),
+    margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      gradient: LinearGradient(colors: darkMode ? const [Color(0xFF063719), Color(0xFF001609)] : const [Color(0xFFFFFFFF), Color(0xFFE4F4E8)]),
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: neon.withOpacity(.9), width: 1.3),
-      boxShadow: [BoxShadow(color: neon.withOpacity(.18), blurRadius: 10)],
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: darkMode ? const [Color(0xFF082F1A), Color(0xFF03190D)] : const [Color(0xFFFFFFFF), Color(0xFFEAF6ED)],
+      ),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: neon.withOpacity(darkMode ? .24 : .30), width: 1),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(darkMode ? .15 : .045), blurRadius: 12, offset: const Offset(0, 4))],
     ),
     child: child,
   );
@@ -968,11 +972,8 @@ class _ScannerPageState extends State<ScannerPage> {
           colors: [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)],
         ),
         borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: neon, width: 1.5),
-        boxShadow: [
-          BoxShadow(color: neon.withOpacity(.28), blurRadius: 12, spreadRadius: 1),
-          BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 5, offset: const Offset(0, 3)),
-        ],
+        border: Border.all(color: neon.withOpacity(.42), width: 1),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: Column(children: [
         Row(children: [
@@ -1108,6 +1109,61 @@ class _ScannerPageState extends State<ScannerPage> {
     ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); });
   }
 
+
+  String _pageTitle() {
+    switch (selectedTab) {
+      case 1: return _tr('معايير الصيد', 'Critères de détection', 'Hunt Criteria');
+      case 3: return _tr('مركز التنبيهات', 'Centre des alertes', 'Alert Center');
+      case 4: return _tr('سجل التحليل', 'Historique d’analyse', 'Analysis History');
+      case 5: return _tr('التخصيص والإعدادات', 'Personnalisation', 'Preferences');
+      default: return _tr('مركز صيد الفرص', 'Centre de détection', 'Opportunity Center');
+    }
+  }
+
+  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = neon}) => Container(
+    margin: const EdgeInsets.fromLTRB(6, 8, 6, 10),
+    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(22),
+      gradient: LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: darkMode
+            ? const [Color(0xFF0A4825), Color(0xFF032113), Color(0xFF00150B)]
+            : const [Color(0xFFE5F7E9), Color(0xFFFFFFFF), Color(0xFFD9F0DF)],
+      ),
+      border: Border.all(color: accent.withOpacity(.48)),
+      boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .12 : .08), blurRadius: 16, offset: const Offset(0, 5))],
+    ),
+    child: Row(children: [
+      Container(
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(17),
+          color: accent.withOpacity(darkMode ? .15 : .12),
+          border: Border.all(color: accent.withOpacity(.45)),
+        ),
+        child: Icon(icon, color: accent, size: 27),
+      ),
+      const SizedBox(width: 13),
+      Expanded(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: TextStyle(color: primaryText, fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: TextStyle(color: secondaryText, fontSize: 11.5, height: 1.35)),
+        ],
+      )),
+      const SizedBox(width: 5),
+      SizedBox(
+        width: 48,
+        height: 48,
+        child: CustomPaint(painter: _MiniMarketArtwork(accent: accent)),
+      ),
+    ]),
+  );
+
   Widget homeView() => ListView(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12), children: [
     panel(Container(
       width: double.infinity,
@@ -1134,9 +1190,11 @@ class _ScannerPageState extends State<ScannerPage> {
           child: Icon(Icons.bar_chart, color: neon.withOpacity(.22), size: 42),
         ),
         Column(children: [
-          const Text('🐂  Smart Alert Hunter V2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: .3)),
-          const SizedBox(height: 7),
-          Text(_tr('اكتشف العملات الواعدة','Découvrez les cryptomonnaies prometteuses','Discover promising coins'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 23)),
+          Text(_tr('🐂  SMART ALERT HUNTER', '🐂  SMART ALERT HUNTER', '🐂  SMART ALERT HUNTER'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 1.0)),
+          const SizedBox(height: 8),
+          Text(_tr('مركز صيد الفرص الذكي', 'Centre intelligent de détection', 'Smart Opportunity Center'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22)),
+          const SizedBox(height: 4),
+          Text(_tr('راقب مناطق ICT Bullish OB على 1D و4H', 'Surveillez les zones ICT Bullish OB en 1D et 4H', 'Track ICT Bullish OB zones on 1D and 4H'), textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withOpacity(.82), fontSize: 12)),
           Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: darkMode ? Colors.yellow : const Color(0xFF8A6500), fontWeight: FontWeight.bold, fontSize: 15)),
         ]),
       ]),
@@ -1220,7 +1278,8 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget conditionsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(Text(_tr('شروط الفحص','Conditions','Conditions'), style: TextStyle(color: primaryText, fontSize: 22, fontWeight: FontWeight.bold))),
+    _pageHeader(Icons.tune, _tr('معايير الصيد','Critères de détection','Hunt Criteria'), _tr('تحكم في أزواج التداول والسعر والسيولة والفريمات','Réglez les paires, le prix, la liquidité et les unités','Control pairs, price, liquidity and timeframes')),
+    panel(Text(_tr('ملخص معايير الفحص','Résumé des critères','Scan criteria summary'), style: TextStyle(color: primaryText, fontSize: 17, fontWeight: FontWeight.bold))),
     panel(Text(_conditionsSummary(), style: TextStyle(color: primaryText))),
     ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: const Text('تعديل شروط الفحص')),
     ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('العودة إلى الرئيسية')),
@@ -1229,14 +1288,10 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget resultsView() => Column(children: [
     SafeArea(
       bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
-        child: Row(children: [
-        Expanded(child: Text(_tr('نتائج الفحص','Résultats de l’analyse','Scan results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18))),
-        if (loading || analyzing)
-          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
-        ]),
-      ),
+      child: Column(children: [
+        _pageHeader(Icons.candlestick_chart, _tr('فرص التداول','Opportunités','Trading Opportunities'), _tr('العملات ذات مناطق الطلب الصالحة مرتبة حسب الأقرب','Paires avec zones de demande valides, classées par proximité','Valid demand zones ranked by nearest distance')),
+        if (loading || analyzing) const Padding(padding: EdgeInsets.only(bottom: 6), child: LinearProgressIndicator(minHeight: 2, color: neon, backgroundColor: Colors.white12)),
+      ]),
     ),
     Expanded(
       child: filteredCoins.isEmpty
@@ -1255,8 +1310,8 @@ class _ScannerPageState extends State<ScannerPage> {
         decoration: BoxDecoration(
           gradient: const LinearGradient(colors: [Color(0xFF032A12), Color(0xFF001307)]),
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: neon.withOpacity(.9), width: 1.2),
-          boxShadow: [BoxShadow(color: neon.withOpacity(.20), blurRadius: 10)],
+          border: Border.all(color: neon.withOpacity(.45), width: 1),
+          boxShadow: [BoxShadow(color: neon.withOpacity(.10), blurRadius: 12, offset: const Offset(0, 3))],
         ),
         child: Row(children: [
           IconButton(
@@ -1307,7 +1362,7 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(Text(_tr('التنبيهات','Alertes','Alerts'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFFFFC857)),
     panel(SizedBox(
       width: double.infinity,
       child: OutlinedButton.icon(
@@ -1448,7 +1503,7 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(Text(_tr('التقارير','Rapports','Reports'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
       style: TextStyle(color: primaryText),
       decoration: InputDecoration(
@@ -1547,7 +1602,7 @@ class _ScannerPageState extends State<ScannerPage> {
   ]);
 
   Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
-    panel(Text(_tr('الإعدادات','Paramètres','Settings'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 21))),
+    _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: const Color(0xFFB49BFF)),
     panel(ListTile(
       onTap: _chooseLanguage,
       leading: const Icon(Icons.language, color: neon),
@@ -1587,7 +1642,13 @@ class _ScannerPageState extends State<ScannerPage> {
     ];
     return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
       backgroundColor: pageBackground,
-      appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(title: const Text('Smart Alert Hunter V2'), backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5), foregroundColor: primaryText),
+      appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(
+        title: Text(_pageTitle(), style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2)),
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: darkMode ? const Color(0xFF00220D) : const Color(0xFFE2F1E5),
+        foregroundColor: primaryText,
+      ),
       body: SafeArea(
         top: selectedTab == 0,
         bottom: false,
@@ -1615,6 +1676,49 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
     ));
   }
+}
+
+
+class _MiniMarketArtwork extends CustomPainter {
+  final Color accent;
+  const _MiniMarketArtwork({required this.accent});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final line = Paint()
+      ..color = accent.withOpacity(.75)
+      ..strokeWidth = 1.6
+      ..style = PaintingStyle.stroke;
+    final fill = Paint()..color = accent.withOpacity(.18);
+    final points = <Offset>[
+      Offset(2, size.height * .72),
+      Offset(size.width * .25, size.height * .57),
+      Offset(size.width * .43, size.height * .64),
+      Offset(size.width * .64, size.height * .30),
+      Offset(size.width * .92, size.height * .18),
+    ];
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(path, line);
+    for (var i = 0; i < 4; i++) {
+      final x = size.width * (.18 + i * .20);
+      final top = size.height * (.35 + (i % 2) * .10);
+      final bottom = size.height * (.80 - (i % 2) * .06);
+      canvas.drawLine(Offset(x, top - 5), Offset(x, bottom + 4), line);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset(x, (top + bottom) / 2), width: 6, height: 13),
+          const Radius.circular(2),
+        ),
+        fill,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MiniMarketArtwork oldDelegate) => oldDelegate.accent != accent;
 }
 
 class _TradingBackdropPainter extends CustomPainter {
