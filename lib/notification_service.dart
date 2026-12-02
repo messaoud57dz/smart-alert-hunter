@@ -1,15 +1,21 @@
+import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Opens the Alerts tab when a push or local notification is tapped.
+/// Requests navigation to the alerts area when a notification is opened.
 final ValueNotifier<int?> openAlertsFromNotification = ValueNotifier<int?>(null);
+/// Contains the symbol to copy after a notification is opened.
+final ValueNotifier<String?> notificationSymbolToCopy = ValueNotifier<String?>(null);
+
+const String _historyKey = 'smart_alert_notification_history';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+  await PushNotificationService.saveRemoteMessage(message);
 }
 
 class PushNotificationService {
@@ -36,8 +42,12 @@ class PushNotificationService {
       );
       await _localNotifications.initialize(
         settings,
-        onDidReceiveNotificationResponse: (_) {
+        onDidReceiveNotificationResponse: (response) {
+          final symbol = response.payload?.trim().toUpperCase();
           openAlertsFromNotification.value = 3;
+          if (symbol != null && symbol.isNotEmpty) {
+            notificationSymbolToCopy.value = symbol;
+          }
         },
       );
 
@@ -54,51 +64,83 @@ class PushNotificationService {
       messaging.onTokenRefresh.listen(_saveToken);
 
       FirebaseMessaging.onMessage.listen(_showForegroundNotification);
-      FirebaseMessaging.onMessageOpenedApp.listen((_) {
-        openAlertsFromNotification.value = 3;
-      });
+      FirebaseMessaging.onMessageOpenedApp.listen(_handleOpenedMessage);
 
       final initialMessage = await messaging.getInitialMessage();
       if (initialMessage != null) {
-        openAlertsFromNotification.value = 3;
+        await saveRemoteMessage(initialMessage);
+        _notifyOpened(initialMessage);
       }
     } catch (error, stackTrace) {
-      // The scanner remains usable if push setup is unavailable on this device.
       debugPrint('Push notification initialization failed: $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
 
-  /// Sends a local test notification to verify Android permission and channel setup.
-  static Future<void> showTestNotification() async {
-    await _localNotifications.show(
-      20261130,
-      'Smart Alert Hunter',
-      'تم اختبار الإشعارات بنجاح. التطبيق قادر على عرض التنبيهات على الهاتف.',
-      NotificationDetails(
-        android: AndroidNotificationDetails(
-          _channel.id,
-          _channel.name,
-          channelDescription: _channel.description,
-          importance: Importance.high,
-          priority: Priority.high,
-          icon: '@mipmap/ic_launcher',
-        ),
-        iOS: const DarwinNotificationDetails(),
-      ),
-      payload: 'notification_test',
+  static void _notifyOpened(RemoteMessage message) {
+    openAlertsFromNotification.value = 3;
+    final symbol = _extractSymbol(message.data);
+    if (symbol.isNotEmpty) notificationSymbolToCopy.value = symbol;
+  }
+
+  static Future<void> _handleOpenedMessage(RemoteMessage message) async {
+    await saveRemoteMessage(message);
+    _notifyOpened(message);
+  }
+
+  static String _extractSymbol(Map<String, dynamic> data) {
+    final raw = (data['symbol'] ?? data['coin'] ?? data['asset'] ?? '').toString();
+    final symbol = raw.trim().toUpperCase();
+    if (symbol.isNotEmpty && RegExp(r'^[A-Z0-9._-]{2,24}$').hasMatch(symbol)) {
+      return symbol;
+    }
+    return '';
+  }
+
+  static Future<void> saveRemoteMessage(RemoteMessage message) async {
+    final title = message.notification?.title ??
+        message.data['title']?.toString() ?? 'Smart Alert Hunter';
+    final body = message.notification?.body ??
+        message.data['body']?.toString() ?? '';
+    await _saveHistoryEntry(
+      title: title,
+      body: body,
+      symbol: _extractSymbol(message.data),
+      receivedAt: DateTime.now().toIso8601String(),
+      id: message.messageId ?? message.hashCode.toString(),
     );
   }
 
-  /// Gets the current device token for a Firebase Console test message.
-  static Future<String?> getFcmToken() async {
+  static Future<void> _saveHistoryEntry({
+    required String title,
+    required String body,
+    required String symbol,
+    required String receivedAt,
+    required String id,
+  }) async {
     try {
-      final token = await FirebaseMessaging.instance.getToken();
-      await _saveToken(token);
-      return token;
+      final prefs = await SharedPreferences.getInstance();
+      final existing = prefs.getString(_historyKey);
+      final history = existing == null
+          ? <Map<String, dynamic>>[]
+          : (jsonDecode(existing) as List)
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList();
+      if (history.any((item) => item['id'] == id)) return;
+      history.add({
+        'id': id,
+        'title': title,
+        'body': body,
+        'symbol': symbol,
+        'receivedAt': receivedAt,
+      });
+      history.sort((a, b) => (b['receivedAt'] ?? '')
+          .toString().compareTo((a['receivedAt'] ?? '').toString()));
+      if (history.length > 500) history.removeRange(500, history.length);
+      await prefs.setString(_historyKey, jsonEncode(history));
     } catch (error) {
-      debugPrint('Unable to get FCM token: $error');
-      return null;
+      debugPrint('Unable to save notification history: $error');
     }
   }
 
@@ -114,6 +156,7 @@ class PushNotificationService {
     final body = notification?.body ?? message.data['body']?.toString();
     if (title == null && body == null) return;
 
+    await saveRemoteMessage(message);
     await _localNotifications.show(
       message.hashCode,
       title ?? 'Smart Alert Hunter',
@@ -129,7 +172,7 @@ class PushNotificationService {
         ),
         iOS: const DarwinNotificationDetails(),
       ),
-      payload: message.data['symbol']?.toString(),
+      payload: _extractSymbol(message.data),
     );
   }
 }
