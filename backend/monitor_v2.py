@@ -316,11 +316,11 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
         }, merge=True)
         return 0
 
-    title = f"Smart Alert Hunter — {symbol}"
+    title = f"تنبيه تداول · {symbol}"
     body = (
-        f'تم لمس منطقة ICT Bullish OB على {pending["timeframe"].upper()} '
-        f'(السعر: {pending["priceAtDetection"]:.8g}، '
-        f'المنطقة: {pending["zoneLow"]:.8g} – {pending["zoneHigh"]:.8g}).'
+        f'ICT Bullish OB {pending["timeframe"].upper()} | '
+        f'اقترب السعر من منطقة الطلب | '
+        f'{pending["priceAtDetection"]:.8g} USDT'
     )
     message = messaging.MulticastMessage(
         tokens=[token for _, token, _ in unsent_devices],

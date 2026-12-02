@@ -140,10 +140,11 @@ class ScannerPage extends StatefulWidget {
   State<ScannerPage> createState() => _ScannerPageState();
 }
 
-class _ScannerPageState extends State<ScannerPage> {
+class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   String appLanguage = 'ar';
   bool darkMode = true;
+  String appearanceMode = 'system';
   bool continuousObMonitoringEnabled = false;
   final Set<String> enabledAlertSymbols = <String>{};
 
@@ -201,6 +202,7 @@ class _ScannerPageState extends State<ScannerPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _restoreInitialData();
     openAlertsFromNotification.addListener(_handleNotificationNavigation);
     notificationSymbolToCopy.addListener(_handleNotificationSymbolCopy);
@@ -228,6 +230,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     openAlertsFromNotification.removeListener(_handleNotificationNavigation);
     notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
     super.dispose();
@@ -239,13 +242,16 @@ class _ScannerPageState extends State<ScannerPage> {
     setState(() {
       appLanguage = prefs.getString('smart_alert_language') ?? 'ar';
       appFontLanguage.value = appLanguage;
-      darkMode = prefs.getBool('smart_alert_dark_mode') ?? true;
+      appearanceMode = prefs.getString('smart_alert_appearance_mode') ?? 'system';
+      darkMode = appearanceMode == 'system'
+          ? WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark
+          : appearanceMode == 'dark';
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
       enabledAlertSymbols
         ..clear()
         ..addAll((prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[])
             .where((symbol) => !isStablecoinSymbol(symbol)));
-      appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
+      appThemeMode.value = appearanceMode == 'system' ? ThemeMode.system : darkMode ? ThemeMode.dark : ThemeMode.light;
     });
     await _syncCloudSettings();
   }
@@ -288,6 +294,35 @@ class _ScannerPageState extends State<ScannerPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('smart_alert_continuous_ob_monitoring', value);
     await _syncCloudSettings();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (appearanceMode != 'system' || !mounted) return;
+    setState(() => darkMode = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
+  }
+
+  Future<void> _setAppearanceMode(String value) async {
+    appearanceMode = value;
+    final systemDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    setState(() => darkMode = value == 'system' ? systemDark : value == 'dark');
+    appThemeMode.value = value == 'system' ? ThemeMode.system : value == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('smart_alert_appearance_mode', value);
+    await prefs.setBool('smart_alert_dark_mode', darkMode);
+  }
+
+  void _chooseAppearanceMode() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: darkMode ? const Color(0xFF001B0B) : Colors.white,
+      builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text(_tr('مظهر التطبيق','Apparence','App appearance'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+        RadioListTile<String>(value: 'system', groupValue: appearanceMode, title: Text(_tr('تلقائي حسب الهاتف','Automatique (téléphone)','Automatic (system)'), style: TextStyle(color: primaryText)), onChanged: (v) { if (v != null) { _setAppearanceMode(v); Navigator.pop(sheetContext); } }),
+        RadioListTile<String>(value: 'light', groupValue: appearanceMode, title: Text(_tr('فاتح','Clair','Light'), style: TextStyle(color: primaryText)), onChanged: (v) { if (v != null) { _setAppearanceMode(v); Navigator.pop(sheetContext); } }),
+        RadioListTile<String>(value: 'dark', groupValue: appearanceMode, title: Text(_tr('داكن','Sombre','Dark'), style: TextStyle(color: primaryText)), onChanged: (v) { if (v != null) { _setAppearanceMode(v); Navigator.pop(sheetContext); } }),
+      ])),
+    );
   }
 
   Future<void> _setDarkMode(bool value) async {
@@ -1259,93 +1294,85 @@ class _ScannerPageState extends State<ScannerPage> {
     }
   }
 
-  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => Container(
-    margin: const EdgeInsets.fromLTRB(4, 8, 4, 12),
-    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: darkMode
-            ? [
-                Color.lerp(const Color(0xFF00150B), accent, .34)!,
-                Color.lerp(const Color(0xFF032113), accent, .18)!,
-                const Color(0xFF00150B),
-              ]
-            : [
-                Color.lerp(const Color(0xFFE5F7E9), accent, .20)!,
-                Colors.white,
-                Color.lerp(const Color(0xFFD9F0DF), accent, .13)!,
-              ],
-      ),
-      border: Border.all(color: accent.withOpacity(.48)),
-      boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .12 : .08), blurRadius: 16, offset: const Offset(0, 5))],
-    ),
-    child: Row(children: [
-      Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: accent.withOpacity(darkMode ? .15 : .12),
-          border: Border.all(color: accent.withOpacity(.45)),
-        ),
-        child: Icon(icon, color: accent, size: 27),
-      ),
-      const SizedBox(width: 13),
-      Expanded(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: TextStyle(color: primaryText, fontSize: 18, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(color: secondaryText, fontSize: 11.5, height: 1.35)),
-        ],
-      )),
-      const SizedBox(width: 5),
-      SizedBox(
-        width: 48,
-        height: 48,
-        child: CustomPaint(painter: _MiniMarketArtwork(accent: accent)),
-      ),
-    ]),
-  );
+  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => const SizedBox(height: 124);
 
-  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 124), children: [
-    Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: darkMode ? const Color(0xFF36C96A) : const Color(0xFF79A989),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: (darkMode ? const Color(0xFF20D65A) : const Color(0xFF527F60)).withOpacity(.15),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
+  Widget _fixedTopBanner() {
+    if (selectedTab == 0) {
+      return Container(
+        margin: const EdgeInsets.only(top: 6),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: darkMode ? const Color(0xFF32C96A) : const Color(0xFF78A989), width: 1.2),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: darkMode
+                ? const [Color(0xFF062A18), Color(0xFF00150B), Color(0xFF0A321D)]
+                : const [Color(0xFFE5F5E9), Color(0xFFF8FCF8), Color(0xFFDCEDE0)],
           ),
-        ],
-      ),
-      child: AspectRatio(
-        aspectRatio: 3,
-        child: Image.asset(
-          darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
-          width: double.infinity,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-          errorBuilder: (context, error, stackTrace) => Center(
-            child: Text(
-              _tr('تعذر تحميل صورة الرأس', 'Impossible de charger l’image d’en-tête', 'Unable to load header image'),
-              style: TextStyle(color: primaryText),
+        ),
+        child: AspectRatio(
+          aspectRatio: 3,
+          child: Image.asset(
+            darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            errorBuilder: (context, error, stackTrace) => Center(
+              child: Text('SMART ALERT HUNTER', style: TextStyle(color: primaryText, fontWeight: FontWeight.w900)),
             ),
           ),
         ),
+      );
+    }
+    final accent = _pageAccentForTab();
+    final title = selectedTab == 2
+        ? _tr('آخر نتائج الفحص', 'Derniers résultats d’analyse', 'Latest scan results')
+        : _pageTitle();
+    final subtitle = selectedTab == 2
+        ? _tr('العملات ذات مناطق الطلب الصالحة مرتبة حسب الأقرب','Paires avec zones de demande valides, classées par proximité','Valid demand zones ranked by nearest distance')
+        : selectedTab == 1
+            ? _tr('تحكم في أزواج التداول والسعر والسيولة والفريمات','Réglez les paires, le prix, la liquidité et les unités','Control pairs, price, liquidity and timeframes')
+            : selectedTab == 3
+                ? _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones')
+                : selectedTab == 4
+                    ? _tr('تقارير الفحص وسجل النتائج السابقة','Rapports d’analyse et historique des résultats','Scan reports and previous results')
+                    : selectedTab == 5
+                        ? _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language and appearance')
+                        : _tr('جميع الإشعارات مرتبة من الأحدث إلى الأقدم','Toutes les notifications, de la plus récente à la plus ancienne','All notifications, newest first');
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: darkMode
+              ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)]
+              : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!],
+        ),
+        border: Border.all(color: accent.withOpacity(darkMode ? .72 : .58), width: 1.15),
+        boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .10 : .06), blurRadius: 12, offset: const Offset(0, 3))],
       ),
-    ),
+      child: Row(children: [
+        Container(width: 46, height: 46, decoration: BoxDecoration(color: accent.withOpacity(darkMode ? .16 : .12), borderRadius: BorderRadius.circular(17)), child: Icon(selectedTab == 2 ? Icons.candlestick_chart : selectedTab == 3 ? Icons.notifications_active : selectedTab == 4 ? Icons.assessment : selectedTab == 5 ? Icons.tune : selectedTab == 6 ? Icons.history : Icons.analytics, color: accent, size: 25)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: primaryText, fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: secondaryText, fontSize: 11.5, height: 1.25)),
+        ])),
+        const SizedBox(width: 8),
+        SizedBox(width: 42, height: 42, child: CustomPaint(painter: _MiniMarketArtwork(accent: accent))),
+      ]),
+    );
+  }
+
+  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => const SizedBox(height: 124);
+
+  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 124), children: [
+    const SizedBox(height: 160),
     panel(Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         const Icon(Icons.verified, color: conditionAccent),
@@ -1503,11 +1530,11 @@ class _ScannerPageState extends State<ScannerPage> {
     SafeArea(
       top: false,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(8, 4, 8, 7),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: darkMode ? const [Color(0xFF032A12), Color(0xFF001307)] : const [Color(0xFFF0F7F1), Color(0xFFDCEBDF)]),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(34),
           border: Border.all(color: darkMode ? neon.withOpacity(.45) : const Color(0xFF9AC5A3), width: 1),
           boxShadow: [BoxShadow(color: (darkMode ? neon : const Color(0xFF397A4B)).withOpacity(darkMode ? .10 : .08), blurRadius: 12, offset: const Offset(0, 3))],
         ),
@@ -2129,13 +2156,12 @@ class _ScannerPageState extends State<ScannerPage> {
       subtitle: Text(appLanguage == 'ar' ? 'العربية' : appLanguage == 'fr' ? 'Français' : 'English', style: TextStyle(color: secondaryText)),
       trailing: Icon(Icons.chevron_right, color: secondaryText),
     )),
-    panel(SwitchListTile(
-      value: darkMode,
-      onChanged: _setDarkMode,
-      secondary: Icon(darkMode ? Icons.dark_mode : Icons.light_mode, color: neon),
-      title: Text(_tr('الوضع الداكن','Mode sombre','Dark mode'), style: TextStyle(color: primaryText)),
-      subtitle: Text(darkMode ? _tr('مفعّل','Activé','On') : _tr('الوضع الفاتح مفعّل','Mode clair activé','Light mode on'), style: TextStyle(color: secondaryText)),
-      activeColor: neon,
+    panel(ListTile(
+      onTap: _chooseAppearanceMode,
+      leading: Icon(appearanceMode == 'system' ? Icons.brightness_auto : darkMode ? Icons.dark_mode : Icons.light_mode, color: neon),
+      title: Text(_tr('مظهر التطبيق','Apparence','App appearance'), style: TextStyle(color: primaryText)),
+      subtitle: Text(appearanceMode == 'system' ? _tr('تلقائي حسب إعداد الهاتف','Automatique selon le téléphone','Automatic — follows phone') : appearanceMode == 'dark' ? _tr('الوضع الداكن','Mode sombre','Dark mode') : _tr('الوضع الفاتح','Mode clair','Light mode'), style: TextStyle(color: secondaryText)),
+      trailing: Icon(Icons.chevron_right, color: secondaryText),
     )),
     panel(ListTile(
       leading: const Icon(Icons.notifications_active_outlined, color: neon),
@@ -2253,7 +2279,7 @@ class _ScannerPageState extends State<ScannerPage> {
     switch (selectedTab) {
       case 1: return const Color(0xFFB58CFF);
       case 2: return const Color(0xFFFFB547);
-      case 3: return const Color(0xFF35C978);
+      case 3: return const Color(0xFF27B6A5);
       case 4: return const Color(0xFF55B6FF);
       case 5: return const Color(0xFFD28BFF);
       case 6: return const Color(0xFF42C7D8);
@@ -2277,15 +2303,9 @@ class _ScannerPageState extends State<ScannerPage> {
       onWillPop: _handleSystemBack,
       child: Scaffold(
       backgroundColor: pageBackground,
-      appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(
-        title: Text(_pageTitle(), style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2)),
-        centerTitle: true,
-        elevation: 0,
-        backgroundColor: darkMode ? Color.lerp(const Color(0xFF00220D), headerAccent, .22)! : Color.lerp(const Color(0xFFE2F1E5), headerAccent, .16)!,
-        foregroundColor: primaryText,
-      ),
+      appBar: null,
       body: SafeArea(
-        top: selectedTab == 0,
+        top: false,
         bottom: false,
         child: Stack(children: [
           Positioned.fill(
@@ -2294,6 +2314,12 @@ class _ScannerPageState extends State<ScannerPage> {
             ),
           ),
           IndexedStack(index: selectedTab, children: pages),
+          Positioned(
+            top: 0,
+            left: 12,
+            right: 12,
+            child: SafeArea(top: true, bottom: false, child: _fixedTopBanner()),
+          ),
           if (selectedTab != 2)
             Positioned(
               left: 12,
