@@ -12,6 +12,7 @@ import 'ict_ob_algorithm.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 final ValueNotifier<String> appFontLanguage = ValueNotifier<String>('ar');
+const Color conditionAccent = Color(0xFF249B55);
 
 // Stablecoin base assets are excluded from every USDT-pair scan and alert path.
 const Set<String> stablecoinBaseAssets = <String>{
