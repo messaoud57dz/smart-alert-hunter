@@ -2029,7 +2029,7 @@ class _ScannerPageState extends State<ScannerPage> {
       )),
     ]),
     panel(ExpansionTile(
-      initiallyExpanded: true,
+      initiallyExpanded: false,
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: 8),
       collapsedIconColor: neon,
@@ -2047,7 +2047,17 @@ class _ScannerPageState extends State<ScannerPage> {
             children: [
               Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
               Text('${coin.price} USDT  |  ${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${coin.volume.toStringAsFixed(0)} USDT', style: TextStyle(color: secondaryText)),
-              Text('OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%  |  OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
+              Text.rich(TextSpan(children: [
+                TextSpan(
+                  text: 'OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%',
+                  style: const TextStyle(color: Color(0xFFFF6464)),
+                ),
+                const TextSpan(text: '  |  ', style: TextStyle(color: secondaryText)),
+                TextSpan(
+                  text: 'OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%',
+                  style: const TextStyle(color: Color(0xFF55B6FF)),
+                ),
+              ])),
             ],
           ))),
       ],
