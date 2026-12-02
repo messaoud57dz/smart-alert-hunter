@@ -1024,7 +1024,7 @@ class _ScannerPageState extends State<ScannerPage> {
       margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: darkMode ? const [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)] : const [Color(0xFFE7EFE8), Color(0xFFDCE8DE), Color(0xFFD3E1D6)],
@@ -1038,16 +1038,16 @@ class _ScannerPageState extends State<ScannerPage> {
           CircleAvatar(
             radius: 17,
             backgroundColor: darkMode ? const Color(0xFF063D19) : const Color(0xFFD0E3D3),
-            child: Text('${index + 1}', style: const TextStyle(color: neon, fontWeight: FontWeight.bold)),
+            child: Text('${index + 1}', style: TextStyle(color: darkMode ? neon : const Color(0xFF176B2D), fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 7),
-          Expanded(child: _copyField('العملة', coin.symbol, color: Colors.white, fontSize: 14)),
+          Expanded(child: _copyField('العملة', coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
           const SizedBox(width: 6),
-          _copyField('السعر الحالي', coin.price.toString(), color: neon, fontSize: 13),
+          _copyField('السعر الحالي', coin.price.toString(), color: darkMode ? neon : const Color(0xFF23843A), fontSize: 13),
         ]),
         const SizedBox(height: 5),
         Row(children: [
-          const Icon(Icons.bar_chart, color: neon, size: 18),
+          Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 18),
           const SizedBox(width: 4),
           Expanded(child: Text('حجم 24 ساعة: ${_compactTradingVolume(coin.volume)}',
             style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF294936), fontWeight: FontWeight.w600, fontSize: 11))),
@@ -1056,7 +1056,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 ? 'لا توجد منطقة'
                 : '${resultFilter == '1d' ? 'مسافة 1D' : resultFilter == '4h' ? 'مسافة 4H' : resultFilter == 'both' ? 'متوسط مسافة الفريمين' : 'أقرب منطقة'}: ‎${selectedDistance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: const TextStyle(color: neon, fontWeight: FontWeight.bold, fontSize: 10),
+            style: TextStyle(color: darkMode ? neon : const Color(0xFF23843A), fontWeight: FontWeight.bold, fontSize: 10),
           ),
         ]),
         _zoneCard('1D', daily, const Color(0xFFFF3030)),
