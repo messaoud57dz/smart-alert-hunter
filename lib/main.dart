@@ -200,6 +200,8 @@ class _ScannerPageState extends State<ScannerPage> {
     super.initState();
     _restoreInitialData();
     openAlertsFromNotification.addListener(_handleNotificationNavigation);
+    notificationSymbolToCopy.addListener(_handleNotificationSymbolCopy);
+    _restoreNotificationHistory();
   }
 
   Future<void> _restoreInitialData() async {
@@ -215,7 +217,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   @override
   void dispose() {
-    openAlertsFromNotification.removeListener(_handleNotificationNavigation);
+    openAlertsFromNotification.removeListener(_handleNotificationNavigation);\n    notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
     super.dispose();
   }
 
@@ -1196,7 +1198,7 @@ class _ScannerPageState extends State<ScannerPage> {
       case 1: return _tr('معايير الصيد', 'Critères de détection', 'Hunt Criteria');
       case 3: return _tr('مركز التنبيهات', 'Centre des alertes', 'Alert Center');
       case 4: return _tr('سجل التحليل', 'Historique d’analyse', 'Analysis History');
-      case 5: return _tr('التخصيص والإعدادات', 'Personnalisation', 'Preferences');
+      case 5: return _tr('التخصيص والإعدادات', 'Personnalisation', 'Preferences');\n      case 6: return _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history');
       default: return _tr('مركز صيد الفرص', 'Centre de détection', 'Opportunity Center');
     }
   }
@@ -1519,47 +1521,87 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(Text(message, style: TextStyle(color: secondaryText))),
   ]);
 
+  List<Map<String, dynamic>> notificationHistory = <Map<String, dynamic>>[];
+
+  Future<void> _restoreNotificationHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('smart_alert_notification_history');
+    if (raw == null || !mounted) return;
+    try {
+      final decoded = jsonDecode(raw) as List;
+      final items = decoded.whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item)).toList();
+      items.sort((a, b) => (b['receivedAt'] ?? '').toString()
+          .compareTo((a['receivedAt'] ?? '').toString()));
+      if (mounted) setState(() => notificationHistory = items);
+    } catch (_) {}
+  }
+
+  Future<void> _copyNotificationSymbol(String symbol) async {
+    final value = symbol.trim().toUpperCase();
+    if (value.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(_tr('تم نسخ رمز العملة: $value',
+          'Symbole copié : $value', 'Coin symbol copied: $value'))),
+    );
+  }
+
+  String _notificationDateLabel(Object? raw) {
+    final date = raw is String ? DateTime.tryParse(raw)?.toLocal() : null;
+    if (date == null) return _tr('وقت غير معروف', 'Heure inconnue', 'Unknown time');
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget notificationHistoryView() => ListView(
+    padding: const EdgeInsets.all(8),
+    children: [
+      _pageHeader(Icons.history, _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
+        _tr('جميع الإشعارات مرتبة من الأحدث إلى الأقدم', 'Toutes les notifications, de la plus récente à la plus ancienne', 'All notifications, newest first'),
+        accent: const Color(0xFFFFC857)),
+      if (notificationHistory.isEmpty)
+        panel(Text(_tr('لا توجد إشعارات محفوظة بعد', 'Aucune notification enregistrée', 'No saved notifications yet'),
+          style: TextStyle(color: secondaryText)))
+      else
+        ...notificationHistory.map((item) {
+          final symbol = (item['symbol'] ?? '').toString();
+          return panel(ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const CircleAvatar(child: Icon(Icons.notifications_active)),
+            title: Text(symbol.isEmpty ? (item['title'] ?? 'Smart Alert Hunter').toString() : symbol,
+              style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if ((item['body'] ?? '').toString().isNotEmpty)
+                Text(item['body'].toString(), style: TextStyle(color: secondaryText)),
+              const SizedBox(height: 4),
+              Text(_notificationDateLabel(item['receivedAt']),
+                style: TextStyle(color: secondaryText, fontSize: 11)),
+            ]),
+            trailing: symbol.isEmpty ? null : IconButton(
+              tooltip: _tr('نسخ الرمز', 'Copier le symbole', 'Copy symbol'),
+              icon: const Icon(Icons.copy, color: neon),
+              onPressed: () => _copyNotificationSymbol(symbol),
+            ),
+            onTap: symbol.isEmpty ? null : () => _copyNotificationSymbol(symbol),
+          ));
+        }),
+    ],
+  );
+
   Widget alertsView() => ListView(padding: const EdgeInsets.all(8), children: [
     _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFFFFC857)),
-    panel(SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: () async {
-          final token = await PushNotificationService.getFcmToken();
-          if (!mounted) return;
-          if (token == null || token.isEmpty) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(_tr('تعذر الحصول على رمز Firebase. تحقق من اتصال الإنترنت.','Impossible d’obtenir le jeton Firebase. Vérifiez la connexion Internet.','Could not get Firebase token. Check your internet connection.'))),
-            );
-            return;
-          }
-          await Clipboard.setData(ClipboardData(text: token));
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_tr('تم نسخ رمز FCM. افتح Firebase Console لإرسال رسالة اختبار.','Jeton FCM copié. Ouvrez Firebase Console pour envoyer un test.','FCM token copied. Open Firebase Console to send a test.'))),
-          );
-        },
-        icon: const Icon(Icons.content_copy),
-        label: Text(_tr('نسخ رمز FCM لاختبار Firebase','Copier le jeton FCM pour tester Firebase','Copy FCM token for Firebase test')),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: neon,
-          side: const BorderSide(color: neon),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-      ),
-    )),
-    panel(SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: PushNotificationService.showTestNotification,
-        icon: const Icon(Icons.notifications_active),
-        label: Text(_tr('إرسال إشعار تجريبي للهاتف','Envoyer une notification test','Send a test notification')),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: neon,
-          side: const BorderSide(color: neon),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-      ),
+    panel(ListTile(
+      leading: const Icon(Icons.history, color: neon),
+      title: Text(_tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
+        style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      subtitle: Text(_tr('عرض الإشعارات مع تاريخ ووقت وصولها', 'Voir les notifications et leur date de réception', 'View notifications with their received date and time'),
+        style: TextStyle(color: secondaryText)),
+      trailing: Icon(Icons.chevron_right, color: secondaryText),
+      onTap: () {
+        _restoreNotificationHistory();
+        _navigateToTab(6);
+      },
     )),
     panel(SwitchListTile(
       value: continuousObMonitoringEnabled,
