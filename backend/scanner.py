@@ -8,6 +8,23 @@ MAX_PRICE = 1.0
 MIN_VOLUME = 1_000_000
 MAX_COINS = 30
 
+# Stablecoin base assets excluded from scanner and background alerts.
+STABLECOIN_BASE_ASSETS = {
+    "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE",
+    "USDS", "USDD", "PYUSD", "USD1", "UST", "USTC", "BFUSD", "RLUSD",
+    "EURI", "AEUR", "EURC", "EURT", "GUSD", "SUSD", "LUSD", "FRAX",
+    "MIM", "USDX", "USDK", "USDN", "USN", "USDJ", "XUSD", "USDB",
+    "USDL", "USDF", "USD0", "USDA", "USYC", "USDTB",
+}
+
+
+def is_stablecoin_symbol(symbol):
+    normalized = str(symbol or "").strip().upper()
+    if not normalized.endswith("USDT") or len(normalized) <= 4:
+        return False
+    return normalized[:-4] in STABLECOIN_BASE_ASSETS
+
+
 
 def api_get(path, params=""):
     url = BASE_URL + path
@@ -82,7 +99,7 @@ def scan():
     for ticker in tickers:
         symbol = ticker["symbol"]
 
-        if symbol not in spot_symbols:
+        if symbol not in spot_symbols or is_stablecoin_symbol(symbol):
             continue
 
         price = float(ticker["lastPrice"])
