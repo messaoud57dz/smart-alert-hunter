@@ -1304,7 +1304,6 @@ class _ScannerPageState extends State<ScannerPage> {
   Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 132), children: [
     Container(
       width: double.infinity,
-      height: 218,
       margin: const EdgeInsets.fromLTRB(2, 2, 2, 14),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -1321,15 +1320,18 @@ class _ScannerPageState extends State<ScannerPage> {
           ),
         ],
       ),
-      child: Image.asset(
-        darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
-        width: double.infinity,
-        height: 218,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Center(
-          child: Text(
-            _tr('تعذر تحميل صورة الرأس', 'Impossible de charger l’image d’en-tête', 'Unable to load header image'),
-            style: TextStyle(color: primaryText),
+      child: AspectRatio(
+        aspectRatio: 3,
+        child: Image.asset(
+          darkMode ? 'assets/images/header_dark.png' : 'assets/images/header_light.png',
+          width: double.infinity,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          errorBuilder: (context, error, stackTrace) => Center(
+            child: Text(
+              _tr('تعذر تحميل صورة الرأس', 'Impossible de charger l’image d’en-tête', 'Unable to load header image'),
+              style: TextStyle(color: primaryText),
+            ),
           ),
         ),
       ),
@@ -2269,7 +2271,8 @@ class _ScannerPageState extends State<ScannerPage> {
             ),
           ),
           IndexedStack(index: selectedTab, children: pages),
-          Positioned(
+          if (selectedTab != 2)
+            Positioned(
               left: 12,
               right: 12,
               bottom: 8,
@@ -2280,10 +2283,10 @@ class _ScannerPageState extends State<ScannerPage> {
                   child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                   decoration: BoxDecoration(
-                    // Semi-transparent glass surface: the page remains softly visible behind the floating navigation.
+                    // Fully opaque surface keeps the same floating navigation design without showing content through it.
                     color: darkMode
-                        ? const Color(0xB3001A0B)
-                        : const Color(0xB3F4FAF5),
+                        ? const Color(0xFF001A0B)
+                        : const Color(0xFFF4FAF5),
                     borderRadius: BorderRadius.circular(34),
                     border: Border.all(
                       color: darkMode
