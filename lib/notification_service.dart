@@ -144,6 +144,35 @@ class PushNotificationService {
     }
   }
 
+  static Future<void> showTestNotification() async {
+    final now = DateTime.now();
+    const title = 'Smart Alert Hunter';
+    const body = 'Test notification — notifications are working on this device.';
+    await _localNotifications.show(
+      now.microsecondsSinceEpoch.remainder(1 << 31),
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: const DarwinNotificationDetails(),
+      ),
+    );
+    await _saveHistoryEntry(
+      title: title,
+      body: body,
+      symbol: '',
+      receivedAt: now.toIso8601String(),
+      id: 'local-test-${now.microsecondsSinceEpoch}',
+    );
+  }
+
   static Future<void> _saveToken(String? token) async {
     if (token == null || token.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();

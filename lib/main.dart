@@ -474,7 +474,38 @@ class _ScannerPageState extends State<ScannerPage> {
   String reportSearch = '';
   String reportFrameFilter = 'all';
   String reportPeriodFilter = 'all';
+  String alertSearch = '';
+  String notificationSearch = '';
   List<Map<String, dynamic>> scanHistory = <Map<String, dynamic>>[];
+
+  List<Coin> get alertCoins {
+    final query = alertSearch.trim().toUpperCase();
+    final matches = displayedCoins.where((coin) {
+      final distance = nearestValidDistance(coin.symbol);
+      return distance != null && distance <= 5 &&
+          (query.isEmpty || coin.symbol.toUpperCase().contains(query));
+    }).toList();
+    matches.sort((a, b) =>
+        (nearestValidDistance(a.symbol) ?? double.infinity)
+            .compareTo(nearestValidDistance(b.symbol) ?? double.infinity));
+    return matches;
+  }
+
+  List<Map<String, dynamic>> get filteredNotificationHistory {
+    final query = notificationSearch.trim().toUpperCase();
+    if (query.isEmpty) return notificationHistory;
+    return notificationHistory.where((item) {
+      final symbol = (item['symbol'] ?? '').toString().toUpperCase();
+      final title = (item['title'] ?? '').toString().toUpperCase();
+      final body = (item['body'] ?? '').toString().toUpperCase();
+      return symbol.contains(query) || title.contains(query) || body.contains(query);
+    }).toList();
+  }
+
+  String _formatScanTime(DateTime date) {
+    final local = date.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
 
   double? _distanceForFilter(Coin coin) {
     final daily = obZones1D[coin.symbol];
@@ -1096,6 +1127,17 @@ class _ScannerPageState extends State<ScannerPage> {
         ]),
         _zoneCard('1D', daily, const Color(0xFFFF3030)),
         _zoneCard('4H', four, const Color(0xFF168BE8)),
+        if (lastScanAt != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '${_tr('آخر تحليل لهذه المناطق','Dernière analyse de ces zones','Last analysis of these zones')}: ${_formatScanTime(lastScanAt!)}',
+                style: TextStyle(color: secondaryText, fontSize: 10),
+              ),
+            ),
+          ),
       ]),
     );
   }
@@ -1380,20 +1422,27 @@ class _ScannerPageState extends State<ScannerPage> {
       Expanded(child: ElevatedButton.icon(
         onPressed: _openConditions,
         icon: const Icon(Icons.settings),
-        label: Text(_tr('شروط الفحص','Conditions','Conditions')),
-        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0754C8), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 17)),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(_tr('شروط الفحص','Conditions','Conditions'), maxLines: 1)),
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0754C8), foregroundColor: Colors.white, minimumSize: const Size.fromHeight(56), padding: const EdgeInsets.symmetric(horizontal: 8)),
       )),
       const SizedBox(width: 8),
       Expanded(child: ElevatedButton.icon(
         onPressed: loading || analyzing ? _requestStopScan : runFullScan,
         icon: Icon(loading || analyzing ? Icons.stop_circle : Icons.search),
-        label: Text(loading || analyzing
-            ? _tr('إيقاف الفحص','Arrêter l’analyse','Stop scan')
-            : _tr('بدء فحص السوق','Lancer l’analyse du marché','Start market scan')),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            loading || analyzing
+                ? _tr('إيقاف الفحص','Arrêter l’analyse','Stop scan')
+                : _tr('بدء فحص السوق','Lancer l’analyse du marché','Start market scan'),
+            maxLines: 1,
+          ),
+        ),
         style: ElevatedButton.styleFrom(
           backgroundColor: loading || analyzing ? Colors.red.shade700 : const Color(0xFF249B55),
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 17)),
+          minimumSize: const Size.fromHeight(56),
+          padding: const EdgeInsets.symmetric(horizontal: 8)),
       )),
     ]),
     const SizedBox(height: 18),
@@ -1406,8 +1455,21 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(Row(children: [
       const Icon(Icons.access_time, color: conditionAccent),
       const SizedBox(width: 8),
-      Expanded(child: Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${lastScanAt?.toLocal().toString().substring(0,16) ?? _tr('لم يتم الفحص بعد','Aucune analyse pour le moment','Not scanned yet')}', style: TextStyle(color: primaryText))),
+      Expanded(child: Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${lastScanAt == null ? _tr('لم يتم الفحص بعد','Aucune analyse pour le moment','Not scanned yet') : _formatScanTime(lastScanAt!)}', style: TextStyle(color: primaryText))),
       if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: conditionAccent)),
+    ])),
+    panel(Row(children: [
+      Icon(continuousObMonitoringEnabled ? Icons.cloud_done : Icons.cloud_off,
+          color: continuousObMonitoringEnabled ? conditionAccent : secondaryText),
+      const SizedBox(width: 8),
+      Expanded(child: Text(
+        continuousObMonitoringEnabled
+            ? _tr('المراقبة السحابية مفعّلة حسب إعداد التطبيق','Surveillance cloud activée dans les paramètres','Cloud monitoring is enabled in app settings')
+            : _tr('المراقبة السحابية متوقفة','Surveillance cloud désactivée','Cloud monitoring is turned off'),
+        style: TextStyle(color: primaryText, fontSize: 12),
+      )),
+      Text(continuousObMonitoringEnabled ? _tr('مفعّلة','Activée','On') : _tr('متوقفة','Désactivée','Off'),
+          style: TextStyle(color: continuousObMonitoringEnabled ? conditionAccent : secondaryText, fontWeight: FontWeight.bold, fontSize: 11)),
     ])),
     if (analyzing || (hasAnalysisRun && analyzedSymbols.isNotEmpty))
       panel(Column(children: [
@@ -1572,11 +1634,23 @@ class _ScannerPageState extends State<ScannerPage> {
       _pageHeader(Icons.history, _tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
         _tr('جميع الإشعارات مرتبة من الأحدث إلى الأقدم', 'Toutes les notifications, de la plus récente à la plus ancienne', 'All notifications, newest first'),
         accent: conditionAccent),
+      TextField(
+        style: TextStyle(color: primaryText),
+        decoration: InputDecoration(
+          hintText: _tr('ابحث في الإشعارات أو برمز العملة','Rechercher une notification ou une paire','Search notifications or a coin symbol'),
+          hintStyle: TextStyle(color: secondaryText, fontSize: 12),
+          prefixIcon: Icon(Icons.search, color: conditionAccent),
+          filled: true,
+          fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        onChanged: (value) => setState(() => notificationSearch = value),
+      ),
       if (notificationHistory.isEmpty)
         panel(Text(_tr('لا توجد إشعارات محفوظة بعد', 'Aucune notification enregistrée', 'No saved notifications yet'),
           style: TextStyle(color: secondaryText)))
       else
-        ...notificationHistory.map((item) {
+        ...filteredNotificationHistory.map((item) {
           final symbol = (item['symbol'] ?? '').toString();
           return panel(ListTile(
             contentPadding: EdgeInsets.zero,
@@ -1623,9 +1697,23 @@ class _ScannerPageState extends State<ScannerPage> {
       title: Text(_tr('البحث المستمر عن مناطق OB الجديدة','Recherche continue des nouvelles zones OB','Continuous search for new OB zones'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       subtitle: Text(continuousObMonitoringEnabled ? _tr('المراقبة السحابية مفعّلة — يتم الفحص دورياً عند اكتمال إعداد Firebase','Surveillance cloud activée — vérification périodique après configuration Firebase','Cloud monitoring enabled — periodic checks run after Firebase setup') : _tr('متوقف — فعّله لتشغيل المراقبة السحابية','Désactivé — activez pour lancer la surveillance cloud','Off — enable cloud monitoring'), style: TextStyle(color: secondaryText)),
     )),
+    TextField(
+      style: TextStyle(color: primaryText),
+      decoration: InputDecoration(
+        hintText: _tr('ابحث عن عملة في التنبيهات','Rechercher une paire dans les alertes','Search alerts by coin'),
+        hintStyle: TextStyle(color: secondaryText, fontSize: 12),
+        prefixIcon: Icon(Icons.search, color: conditionAccent),
+        filled: true,
+        fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      onChanged: (value) => setState(() => alertSearch = value),
+    ),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
       panel(Text(_tr('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.','Aucune alerte pour le moment. Lancez d’abord une nouvelle analyse.','No alerts yet. Run a new scan first.'), style: TextStyle(color: secondaryText)))
-    else ...displayedCoins.where((c) => (nearestValidDistance(c.symbol) ?? 999) <= 5).map((c) => panel(Row(children: [
+    else if (alertCoins.isEmpty)
+      panel(Text(_tr('لا توجد عملات تطابق البحث ضمن نطاق التنبيه الحالي.','Aucune paire ne correspond à la recherche dans la plage d’alerte actuelle.','No coins match this search within the current alert range.'), style: TextStyle(color: secondaryText)))
+    else ...alertCoins.map((c) => panel(Row(children: [
       IconButton(
         tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
         onPressed: () => _toggleCoinAlert(c.symbol),
@@ -1633,6 +1721,8 @@ class _ScannerPageState extends State<ScannerPage> {
       ),
       const SizedBox(width: 8),
       Expanded(child: Text(_tr('${c.symbol} قريب من منطقة OB بنسبة ${ (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} est proche d’une zone OB de ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} is near an OB zone by ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%'), style: TextStyle(color: primaryText))),
+      Text('${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%',
+          style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 11)),
     ]))),
     panel(Text(_tr('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.','La surveillance cloud fonctionne après activation et configuration de Firebase et GitHub Actions.','Cloud monitoring works when enabled and Firebase and GitHub Actions are configured.'), style: const TextStyle(color: Colors.amber))),
   ]);
@@ -1800,6 +1890,66 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
 
+
+  Widget _scanComparisonPanel() {
+    if (scanHistory.length < 2) {
+      return panel(Text(
+        _tr('ستظهر المقارنة بعد إتمام فحصين على الأقل.',
+            'La comparaison sera disponible après au moins deux analyses.',
+            'Comparison will be available after at least two completed scans.'),
+        style: TextStyle(color: secondaryText),
+      ));
+    }
+    final previous = scanHistory[1];
+    final previousCoins = (previous['coins'] as List<dynamic>? ?? <dynamic>[])
+        .whereType<Map>()
+        .where((coin) => !isStablecoinSymbol((coin['symbol'] ?? '').toString()))
+        .toList();
+    final previousSymbols = previousCoins
+        .map((coin) => (coin['symbol'] ?? '').toString())
+        .where((symbol) => symbol.isNotEmpty)
+        .toSet();
+    final currentSymbols = displayedCoins.map((coin) => coin.symbol).toSet();
+    final added = currentSymbols.difference(previousSymbols).toList()..sort();
+    final removed = previousSymbols.difference(currentSymbols).toList()..sort();
+    final previous1D = (previous['valid1D'] as num?)?.toInt() ?? 0;
+    final previous4H = (previous['valid4H'] as num?)?.toInt() ?? 0;
+    final current1D = obZones1D.values.where(isValidZone).length;
+    final current4H = obZones4H.values.where(isValidZone).length;
+    Widget count(String label, int value, Color color) => Expanded(
+      child: Column(children: [
+        Text(value > 0 ? '+$value' : value.toString(),
+            style: TextStyle(color: color, fontSize: 19, fontWeight: FontWeight.w900)),
+        Text(label, textAlign: TextAlign.center,
+            style: TextStyle(color: secondaryText, fontSize: 10)),
+      ]),
+    );
+    return panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(_tr('مقارنة آخر فحص بالفحص السابق','Comparaison avec l’analyse précédente','Latest scan vs previous scan'),
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 5),
+      Text(_tr('الفحص السابق','Analyse précédente','Previous scan') + ': ${_reportDateLabel(previous['scannedAt'])}',
+          style: TextStyle(color: secondaryText, fontSize: 10)),
+      const SizedBox(height: 10),
+      Row(children: [
+        count(_tr('عملات جديدة','Nouvelles paires','New coins'), added.length, conditionAccent),
+        count(_tr('عملات اختفت','Paires absentes','No longer found'), removed.length, Colors.orange),
+        count('OB 1D', current1D - previous1D, const Color(0xFFFF6464)),
+        count('OB 4H', current4H - previous4H, const Color(0xFF168BE8)),
+      ]),
+      if (added.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text(_tr('ظهرت الآن','Nouvelles','New') + ': ${added.take(8).join(', ')}',
+            style: TextStyle(color: conditionAccent, fontSize: 11)),
+      ],
+      if (removed.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(_tr('لم تعد موجودة','Disparues','No longer present') + ': ${removed.take(8).join(', ')}',
+            style: TextStyle(color: secondaryText, fontSize: 11)),
+      ],
+    ]));
+  }
+
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
     _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
@@ -1839,6 +1989,16 @@ class _ScannerPageState extends State<ScannerPage> {
           visualDensity: VisualDensity.compact,
         ),
     ]),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.compare_arrows_rounded, color: conditionAccent),
+        const SizedBox(width: 8),
+        Text(_tr('التغير منذ الفحص السابق','Évolution depuis le scan précédent','Changes since previous scan'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      ]),
+      const SizedBox(height: 8),
+      _scanComparisonPanel(),
+    ])),
     panel(Row(children: [
       Expanded(child: _reportMetric(_tr('الأزواج المفحوصة','Paires analysées','Pairs scanned'), coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
@@ -1970,6 +2130,22 @@ class _ScannerPageState extends State<ScannerPage> {
     Text(title, textAlign: TextAlign.center, style: TextStyle(color: secondaryText, fontSize: 11)),
   ]);
 
+  Future<void> _sendTestNotification() async {
+    try {
+      await PushNotificationService.showTestNotification();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_tr('تم إرسال إشعار تجريبي إلى هذا الجهاز','Une notification de test a été envoyée à cet appareil','A test notification was sent to this device'))),
+      );
+      await _restoreNotificationHistory();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_tr('تعذر إرسال الإشعار التجريبي: $error','Échec de la notification de test : $error','Test notification failed: $error'))),
+      );
+    }
+  }
+
   Widget settingsView() => ListView(padding: const EdgeInsets.all(8), children: [
     _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: conditionAccent),
     panel(ListTile(
@@ -1986,6 +2162,13 @@ class _ScannerPageState extends State<ScannerPage> {
       title: Text(_tr('الوضع الداكن','Mode sombre','Dark mode'), style: TextStyle(color: primaryText)),
       subtitle: Text(darkMode ? _tr('مفعّل','Activé','On') : _tr('الوضع الفاتح مفعّل','Mode clair activé','Light mode on'), style: TextStyle(color: secondaryText)),
       activeColor: neon,
+    )),
+    panel(ListTile(
+      leading: const Icon(Icons.notifications_active_outlined, color: neon),
+      title: Text(_tr('اختبار الإشعارات','Tester les notifications','Test notifications'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      subtitle: Text(_tr('أرسل إشعاراً تجريبياً للتحقق من ظهوره على الهاتف','Envoyez une notification de test pour vérifier son affichage','Send a test notification to check that it appears on this phone'), style: TextStyle(color: secondaryText)),
+      trailing: Icon(Icons.send_rounded, color: conditionAccent),
+      onTap: _sendTestNotification,
     )),
     panel(ListTile(
       leading: const Icon(Icons.sync, color: neon),
