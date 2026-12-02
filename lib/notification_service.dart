@@ -203,6 +203,11 @@ class PushNotificationService {
           importance: Importance.high,
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
+          largeIcon: const DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+          styleInformation: BigTextStyleInformation(
+            body ?? 'اقترب السعر من منطقة الطلب',
+            contentTitle: title ?? 'تنبيه تداول',
+          ),
         ),
         iOS: const DarwinNotificationDetails(),
       ),
