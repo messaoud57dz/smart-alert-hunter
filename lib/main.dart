@@ -1301,7 +1301,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ]),
   );
 
-  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 112), children: [
+  Widget homeView() => ListView(padding: const EdgeInsets.fromLTRB(10, 12, 10, 132), children: [
     Container(
       width: double.infinity,
       height: 218,
@@ -1450,28 +1450,6 @@ class _ScannerPageState extends State<ScannerPage> {
       Text(continuousObMonitoringEnabled ? _tr('مفعّلة','Activée','On') : _tr('متوقفة','Désactivée','Off'),
           style: TextStyle(color: continuousObMonitoringEnabled ? conditionAccent : secondaryText, fontWeight: FontWeight.bold, fontSize: 11)),
     ])),
-    if (analyzing || (hasAnalysisRun && analyzedSymbols.isNotEmpty))
-      panel(Column(children: [
-        Row(children: [
-          Expanded(child: Text(_tr('تقدم تحليل الأزواج','Progression de l’analyse des paires','Pair analysis progress'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
-          Text('${(analysisProgress * 100).round()}%', style: const TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 16)),
-        ]),
-        const SizedBox(height: 9),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: LinearProgressIndicator(
-            value: analysisProgress,
-            minHeight: 10,
-            color: conditionAccent,
-            backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text('${analyzedSymbols.length} / ${coins.length} ${_tr('زوج','paires','pairs')}', style: TextStyle(color: secondaryText, fontSize: 11)),
-        ),
-      ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
     panel(Column(children: [
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
@@ -2288,7 +2266,9 @@ class _ScannerPageState extends State<ScannerPage> {
               bottom: 8,
               child: SafeArea(
                 top: false,
-                child: Container(
+                child: SizedBox(
+                  height: 84,
+                  child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                   decoration: BoxDecoration(
                     color: Colors.transparent,
@@ -2340,6 +2320,7 @@ class _ScannerPageState extends State<ScannerPage> {
                         transparent: true,
                       ),
                     ],
+                  ),
                   ),
                 ),
               ),
