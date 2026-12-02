@@ -2052,7 +2052,7 @@ class _ScannerPageState extends State<ScannerPage> {
                   text: 'OB 1D: ${obZones1D[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%',
                   style: const TextStyle(color: Color(0xFFFF6464)),
                 ),
-                const TextSpan(text: '  |  ', style: TextStyle(color: secondaryText)),
+                TextSpan(text: '  |  ', style: TextStyle(color: secondaryText)),
                 TextSpan(
                   text: 'OB 4H: ${obZones4H[coin.symbol]?.distance.toStringAsFixed(2) ?? '--'}%',
                   style: const TextStyle(color: Color(0xFF55B6FF)),
