@@ -12,7 +12,7 @@ final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 
 // Stablecoin base assets are excluded from every USDT-pair scan and alert path.
 const Set<String> stablecoinBaseAssets = <String>{
-  'USDT', 'USDC', 'BUSD', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'USDE',
+  'U', 'USDT', 'USDC', 'BUSD', 'FDUSD', 'TUSD', 'USDP', 'DAI', 'USDE',
   'USDS', 'USDD', 'PYUSD', 'USD1', 'UST', 'USTC', 'BFUSD', 'RLUSD',
   'EURI', 'AEUR', 'EURC', 'EURT', 'GUSD', 'SUSD', 'LUSD', 'FRAX',
   'MIM', 'USDX', 'USDK', 'USDN', 'USN', 'USDJ', 'XUSD', 'USDB',
