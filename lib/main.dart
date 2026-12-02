@@ -1502,6 +1502,92 @@ class _ScannerPageState extends State<ScannerPage> {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
+
+  List<Coin> get reportNearestCoins {
+    final result = List<Coin>.from(filteredReportCoins);
+    result.sort((a, b) =>
+        (nearestValidDistance(a.symbol) ?? double.infinity)
+            .compareTo(nearestValidDistance(b.symbol) ?? double.infinity));
+    return result.take(5).toList();
+  }
+
+  int get reportDailyOnlyCount => displayedCoins.where((coin) =>
+      isValidZone(obZones1D[coin.symbol]) &&
+      !isValidZone(obZones4H[coin.symbol])).length;
+
+  int get reportFourHourOnlyCount => displayedCoins.where((coin) =>
+      !isValidZone(obZones1D[coin.symbol]) &&
+      isValidZone(obZones4H[coin.symbol])).length;
+
+  int get reportBothFramesCount => displayedCoins.where((coin) =>
+      isValidZone(obZones1D[coin.symbol]) &&
+      isValidZone(obZones4H[coin.symbol])).length;
+
+  int get reportBroken1DCount =>
+      obZones1D.values.where((zone) => zone?.breaker == true).length;
+
+  int get reportBroken4HCount =>
+      obZones4H.values.where((zone) => zone?.breaker == true).length;
+
+  Widget _reportCoverageRow(String label, int count, int total, Color color) {
+    final ratio = total <= 0 ? 0.0 : (count / total).clamp(0.0, 1.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(label, style: TextStyle(color: primaryText, fontSize: 12, fontWeight: FontWeight.w600))),
+          Text('${count} / ${total}  (${(ratio * 100).toStringAsFixed(1)}%)',
+              style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.bold)),
+        ]),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 7,
+            color: color,
+            backgroundColor: color.withOpacity(.13),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _reportNearestCoinTile(Coin coin) {
+    final daily = obZones1D[coin.symbol];
+    final four = obZones4H[coin.symbol];
+    final useDaily = isValidZone(daily) &&
+        (!isValidZone(four) || daily!.distance <= four!.distance);
+    final zone = useDaily ? daily : four;
+    final frame = useDaily ? '1D' : '4H';
+    final distance = zone?.distance ?? 0;
+    final color = useDaily ? const Color(0xFFFF6464) : const Color(0xFF55B6FF);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(children: [
+        Container(
+          width: 38,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: color.withOpacity(.13),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withOpacity(.4)),
+          ),
+          child: Text(frame, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900)),
+        ),
+        const SizedBox(width: 9),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+          Text('OB: ${zone?.low.toStringAsPrecision(7) ?? '--'} – ${zone?.high.toStringAsPrecision(7) ?? '--'}',
+              style: TextStyle(color: secondaryText, fontSize: 10)),
+        ])),
+        Text('${distance.toStringAsFixed(2)}%',
+            style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 13)),
+      ]),
+    );
+  }
+
   Widget reportsView() => ListView(padding: const EdgeInsets.all(8), children: [
     _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
@@ -1551,6 +1637,65 @@ class _ScannerPageState extends State<ScannerPage> {
       Expanded(child: _reportMetric('عمليات الفحص المحفوظة', scanHistory.length.toString())),
     ])),
     panel(Text('آخر فحص: ${_reportDateLabel(lastScanAt?.toIso8601String())}', style: TextStyle(color: secondaryText))),
+
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.donut_small, color: neon, size: 19),
+        const SizedBox(width: 8),
+        Text(_tr('توزيع الفرص حسب الفريم','Répartition par unité','Opportunity breakdown'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      ]),
+      const SizedBox(height: 9),
+      Row(children: [
+        Expanded(child: _reportMetric(_tr('1D فقط','1D seul','1D only'), reportDailyOnlyCount.toString())),
+        Expanded(child: _reportMetric(_tr('4H فقط','4H seul','4H only'), reportFourHourOnlyCount.toString())),
+        Expanded(child: _reportMetric(_tr('الفريمين','Les deux','Both'), reportBothFramesCount.toString())),
+      ]),
+      const Divider(height: 20),
+      _reportCoverageRow(_tr('تغطية مناطق 1D','Couverture 1D','1D zone coverage'),
+          obZones1D.values.where(isValidZone).length, coins.length, const Color(0xFFFF6464)),
+      _reportCoverageRow(_tr('تغطية مناطق 4H','Couverture 4H','4H zone coverage'),
+          obZones4H.values.where(isValidZone).length, coins.length, const Color(0xFF55B6FF)),
+      Text(_tr('النسب محسوبة من نتائج الفحص الحالية فقط.','Pourcentages calculés sur le scan actuel.','Percentages use the current scan only.'),
+          style: TextStyle(color: secondaryText, fontSize: 10)),
+    ])),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.near_me, color: neon, size: 19),
+        const SizedBox(width: 8),
+        Expanded(child: Text(_tr('أقرب خمس فرص لمناطق OB','Les 5 opportunités les plus proches','Five nearest OB opportunities'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+      ]),
+      const SizedBox(height: 6),
+      if (reportNearestCoins.isEmpty)
+        Text(_tr('لا توجد مناطق صالحة لعرضها حالياً.','Aucune zone valide pour le moment.','No valid zones to display right now.'),
+            style: TextStyle(color: secondaryText, fontSize: 12))
+      else
+        ...reportNearestCoins.map(_reportNearestCoinTile),
+      Text(_tr('المسافة الأقل تعني أن السعر أقرب إلى منطقة الطلب؛ وليست توصية دخول بحد ذاتها.',
+          'Une distance plus faible signifie que le prix est plus proche de la zone de demande ; ce n’est pas un signal d’entrée.',
+          'A smaller distance means price is closer to demand; it is not an entry signal by itself.'),
+          style: TextStyle(color: secondaryText, fontSize: 10, height: 1.35)),
+    ])),
+    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 19),
+        const SizedBox(width: 8),
+        Text(_tr('مناطق مسجلة كمكسورة','Zones marquées comme invalidées','Zones marked as broken'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _reportMetric('1D', reportBroken1DCount.toString())),
+        Expanded(child: _reportMetric('4H', reportBroken4HCount.toString())),
+        Expanded(child: _reportMetric(_tr('الإجمالي','Total','Total'),
+            (reportBroken1DCount + reportBroken4HCount).toString())),
+      ]),
+      Text(_tr('هذا العدد يعتمد على علامة Breaker المحفوظة في بيانات التحليل الحالية.',
+          'Ce total utilise le statut Breaker enregistré dans l’analyse actuelle.',
+          'Counts use the Breaker status stored in the current analysis.'),
+          style: TextStyle(color: secondaryText, fontSize: 10)),
+    ])),
     Row(children: [
       Expanded(child: ElevatedButton.icon(
         onPressed: filteredReportCoins.isEmpty ? null : _copyReportCsv,
