@@ -1530,11 +1530,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     SafeArea(
       top: false,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(8, 4, 8, 7),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: darkMode ? const [Color(0xFF032A12), Color(0xFF001307)] : const [Color(0xFFF0F7F1), Color(0xFFDCEBDF)]),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(34),
           border: Border.all(color: darkMode ? neon.withOpacity(.45) : const Color(0xFF9AC5A3), width: 1),
           boxShadow: [BoxShadow(color: (darkMode ? neon : const Color(0xFF397A4B)).withOpacity(darkMode ? .10 : .08), blurRadius: 12, offset: const Offset(0, 3))],
         ),
@@ -2313,13 +2313,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               child: CustomPaint(painter: _TradingBackdropPainter(darkMode)),
             ),
           ),
+          IndexedStack(index: selectedTab, children: pages),
           Positioned(
             top: 0,
             left: 12,
             right: 12,
             child: SafeArea(top: true, bottom: false, child: _fixedTopBanner()),
           ),
-          IndexedStack(index: selectedTab, children: pages),
           if (selectedTab != 2)
             Positioned(
               left: 12,
