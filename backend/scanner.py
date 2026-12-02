@@ -10,7 +10,7 @@ MAX_COINS = 30
 
 # Stablecoin base assets excluded from scanner and background alerts.
 STABLECOIN_BASE_ASSETS = {
-    "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE",
+    "U", "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE",
     "USDS", "USDD", "PYUSD", "USD1", "UST", "USTC", "BFUSD", "RLUSD",
     "EURI", "AEUR", "EURC", "EURT", "GUSD", "SUSD", "LUSD", "FRAX",
     "MIM", "USDX", "USDK", "USDN", "USN", "USDJ", "XUSD", "USDB",
