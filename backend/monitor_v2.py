@@ -167,7 +167,8 @@ def load_market_snapshot():
             "price": float(row.get("lastPrice") or 0),
             "volume": float(row.get("quoteVolume") or 0),
         }
-        for row in tickers if str(row.get("symbol", "")).endswith("USDT")\n        and not is_stablecoin_symbol(row.get("symbol"))
+        for row in tickers if str(row.get("symbol", "")).endswith("USDT")
+        and not is_stablecoin_symbol(row.get("symbol"))
     }
 
 
