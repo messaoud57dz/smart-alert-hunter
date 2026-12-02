@@ -1027,17 +1027,17 @@ class _ScannerPageState extends State<ScannerPage> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)],
+          colors: darkMode ? const [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)] : const [Color(0xFFE7EFE8), Color(0xFFDCE8DE), Color(0xFFD3E1D6)],
         ),
         borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: neon.withOpacity(.42), width: 1),
+        border: Border.all(color: darkMode ? neon.withOpacity(.42) : const Color(0xFF75A982), width: 1),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: Column(children: [
         Row(children: [
           CircleAvatar(
             radius: 17,
-            backgroundColor: const Color(0xFF063D19),
+            backgroundColor: darkMode ? const Color(0xFF063D19) : const Color(0xFFD0E3D3),
             child: Text('${index + 1}', style: const TextStyle(color: neon, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 7),
@@ -1050,7 +1050,7 @@ class _ScannerPageState extends State<ScannerPage> {
           const Icon(Icons.bar_chart, color: neon, size: 18),
           const SizedBox(width: 4),
           Expanded(child: Text('حجم 24 ساعة: ${_compactTradingVolume(coin.volume)}',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 11))),
+            style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF294936), fontWeight: FontWeight.w600, fontSize: 11))),
           Text(
             selectedDistance == null
                 ? 'لا توجد منطقة'
@@ -1072,14 +1072,14 @@ class _ScannerPageState extends State<ScannerPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: darkMode ? const Color(0xFF001B0B) : const Color(0xFFF1F8F2),
+      backgroundColor: darkMode ? const Color(0xFF001B0B) : const Color(0xFFE6EEE7),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheet) {
         Widget section(String title, Widget child, IconData icon) => Container(
           margin: const EdgeInsets.symmetric(vertical: 5),
           decoration: BoxDecoration(
-            color: const Color(0xFF042A13),
-            border: Border.all(color: neon.withOpacity(.8)),
+            color: darkMode ? const Color(0xFF042A13) : const Color(0xFFDCE9DE),
+            border: Border.all(color: darkMode ? neon.withOpacity(.8) : const Color(0xFF76B783)),
             borderRadius: BorderRadius.circular(15),
           ),
           child: ExpansionTile(
@@ -1106,7 +1106,7 @@ class _ScannerPageState extends State<ScannerPage> {
             Padding(padding: const EdgeInsets.all(14), child: Row(children: [
               const Icon(Icons.tune, color: neon),
               const SizedBox(width: 8),
-              const Expanded(child: Text('شروط الفحص', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold))),
+              const Expanded(child: Text('شروط الفحص', style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 21, fontWeight: FontWeight.bold))),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white)),
             ])),
             Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
@@ -1114,13 +1114,13 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('جميع الأزواج', 'all', pairMode, (v) => pairMode=v),
                 choice('أزواج USDT فقط', 'usdt', pairMode, (v) => pairMode=v),
                 choice('اختيار زوج محدد', 'custom', pairMode, (v) => pairMode=v),
-                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { customSymbol=v; }),
+                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { customSymbol=v; }),
               ]), Icons.currency_exchange),
               section('2. سعر العملة (USDT)', Column(children: [
                 choice('أقل من أو يساوي 1 USDT', 1.0, maxPrice, (v) => maxPrice=v),
                 choice('أقل من أو يساوي 2 USDT', 2.0, maxPrice, (v) => maxPrice=v),
                 choice('بدون حد للسعر', null, maxPrice, (v) => maxPrice=v),
-                const Divider(color: Colors.white24),
+                Divider(color: darkMode ? Colors.white24 : const Color(0xFFB5C9B9)),
                 TextField(controller: customPriceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'قيمة مخصصة (USDT)', labelStyle: TextStyle(color: Colors.white70)), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){maxPrice=n; setSheet((){}); setState((){});} }),
               ]), Icons.attach_money),
               section('3. حجم التداول خلال 24 ساعة', Column(children: [
