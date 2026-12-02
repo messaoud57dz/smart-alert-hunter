@@ -2259,8 +2259,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ),
           ),
           IndexedStack(index: selectedTab, children: pages),
-          if (selectedTab == 0)
-            Positioned(
+          Positioned(
               left: 12,
               right: 12,
               bottom: 8,
@@ -2327,68 +2326,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ),
         ]),
       ),
-      bottomNavigationBar: (selectedTab == 0 || selectedTab == 2)
-          ? null
-          : SafeArea(
-              top: false,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(12, 7, 12, 7),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: darkMode
-                        ? const [Color(0xFF092315), Color(0xFF03140B)]
-                        : const [Color(0xFFF0F7F1), Color(0xFFDCEBDF)],
-                  ),
-                  borderRadius: BorderRadius.circular(34),
-                  border: Border.all(
-                    color: darkMode
-                        ? const Color(0xFF238D45)
-                        : const Color(0xFF9AC5A3),
-                    width: 1.15,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: darkMode
-                          ? const Color(0xFF20D653).withOpacity(.12)
-                          : const Color(0xFF397A4B).withOpacity(.08),
-                      blurRadius: 15,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    _bottomNavigationItem(
-                      icon: Icons.home_rounded,
-                      label: _tr('الرئيسية', 'Accueil', 'Home'),
-                      selected: selectedTab == 0,
-                      onTap: () => _navigateToTab(0),
-                    ),
-                    _bottomNavigationItem(
-                      icon: Icons.notifications_rounded,
-                      label: _tr('التنبيهات', 'Alertes', 'Alerts'),
-                      selected: selectedTab == 3 || selectedTab == 6,
-                      onTap: () => _navigateToTab(3),
-                    ),
-                    _bottomNavigationItem(
-                      icon: Icons.bar_chart_rounded,
-                      label: _tr('التقارير', 'Rapports', 'Reports'),
-                      selected: selectedTab == 4,
-                      onTap: () => _navigateToTab(4),
-                    ),
-                    _bottomNavigationItem(
-                      icon: Icons.settings_rounded,
-                      label: _tr('الإعدادات', 'Paramètres', 'Settings'),
-                      selected: selectedTab == 5,
-                      onTap: () => _navigateToTab(5),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+
     )));
   }
 }
