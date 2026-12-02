@@ -337,7 +337,7 @@ class _ScannerPageState extends State<ScannerPage> {
         hasAnalysisRun = data['hasAnalysisRun'] as bool? ?? false;
         final time = data['lastScanAt'] as String?;
         lastScanAt = time == null ? null : DateTime.tryParse(time);
-        status = 'تم استرجاع آخر نتائج الفحص المحفوظة';
+        status = _tr('تم استرجاع آخر نتائج الفحص المحفوظة','Derniers résultats d’analyse restaurés','Restored the latest saved scan results');
         pairMode = data['pairMode'] as String? ?? pairMode;
         customSymbol = data['customSymbol'] as String? ?? customSymbol;
         maxPrice = (data['maxPrice'] as num?)?.toDouble();
@@ -871,7 +871,7 @@ class _ScannerPageState extends State<ScannerPage> {
           ),
 
           Text(
-            'منطقة طلب صالحة وفق شروط ICT',
+            _tr('منطقة طلب صالحة وفق شروط ICT','Zone de demande valide selon les critères ICT','Valid demand zone under ICT rules'),
             style: TextStyle(
               color: color,
               fontSize: 12,
@@ -879,7 +879,7 @@ class _ScannerPageState extends State<ScannerPage> {
           ),
 
           Text(
-            'البعد عن المنطقة: '
+            _tr('البعد عن المنطقة: ','Distance de la zone : ','Distance from zone: ')
             '\u200E${zone.distance.toStringAsFixed(2)}%',
             style: TextStyle(
               color: color,
@@ -1128,7 +1128,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('جميع الأزواج', 'all', pairMode, (v) => pairMode=v),
                 choice('أزواج USDT فقط', 'usdt', pairMode, (v) => pairMode=v),
                 choice('اختيار زوج محدد', 'custom', pairMode, (v) => pairMode=v),
-                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { customSymbol=v; }),
+                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('مثال: BTCUSDT','Exemple : BTCUSDT','Example: BTCUSDT'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { customSymbol=v; }),
               ]), Icons.currency_exchange),
               section('2. سعر العملة (USDT)', Column(children: [
                 choice('أقل من أو يساوي 1 USDT', 1.0, maxPrice, (v) => maxPrice=v),
