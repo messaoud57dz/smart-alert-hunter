@@ -899,7 +899,7 @@ class _ScannerPageState extends State<ScannerPage> {
           ),
 
           Text(
-            _tr('البعد عن المنطقة: ','Distance de la zone : ','Distance from zone: ')
+            _tr('البعد عن المنطقة: ','Distance de la zone : ','Distance from zone: ') +
             '\u200E${zone.distance.toStringAsFixed(2)}%',
             style: TextStyle(
               color: color,
