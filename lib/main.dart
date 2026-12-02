@@ -1106,15 +1106,15 @@ class _ScannerPageState extends State<ScannerPage> {
             Padding(padding: const EdgeInsets.all(14), child: Row(children: [
               const Icon(Icons.tune, color: neon),
               const SizedBox(width: 8),
-              const Expanded(child: Text('شروط الفحص', style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 21, fontWeight: FontWeight.bold))),
-              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white)),
+              Expanded(child: Text('شروط الفحص', style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 21, fontWeight: FontWeight.bold))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: Icon(Icons.close, color: darkMode ? Colors.white : const Color(0xFF294936))),
             ])),
             Expanded(child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12), children: [
               section('1. أزواج التداول', Column(children: [
                 choice('جميع الأزواج', 'all', pairMode, (v) => pairMode=v),
                 choice('أزواج USDT فقط', 'usdt', pairMode, (v) => pairMode=v),
                 choice('اختيار زوج محدد', 'custom', pairMode, (v) => pairMode=v),
-                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: const InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { customSymbol=v; }),
+                if (pairMode == 'custom') TextField(controller: symbolController, textCapitalization: TextCapitalization.characters, style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: 'مثال: BTCUSDT', labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { customSymbol=v; }),
               ]), Icons.currency_exchange),
               section('2. سعر العملة (USDT)', Column(children: [
                 choice('أقل من أو يساوي 1 USDT', 1.0, maxPrice, (v) => maxPrice=v),
@@ -1135,7 +1135,7 @@ class _ScannerPageState extends State<ScannerPage> {
                 choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
                 choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; }),
                 choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
-                const Padding(padding: EdgeInsets.only(top: 6), child: Text('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.', style: TextStyle(color: Colors.white70, fontSize: 12))),
+                Padding(padding: const EdgeInsets.only(top: 6), child: Text('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.', style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
               ]), Icons.show_chart),
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
