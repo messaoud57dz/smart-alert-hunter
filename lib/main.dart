@@ -184,7 +184,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   void _handleNotificationNavigation() {
     if (!mounted || openAlertsFromNotification.value != 3) return;
-    setState(() => selectedTab = 3);
+    _navigateToTab(3);
     openAlertsFromNotification.value = null;
   }
 
@@ -397,6 +397,36 @@ class _ScannerPageState extends State<ScannerPage> {
   bool analyzing = false;
   bool hasAnalysisRun = false;
   int selectedTab = 0;
+  final List<int> _tabHistory = <int>[];
+  bool _stopRequested = false;
+
+  void _navigateToTab(int tab) {
+    if (tab == selectedTab) return;
+    setState(() {
+      _tabHistory.add(selectedTab);
+      selectedTab = tab;
+    });
+  }
+
+  Future<bool> _handleSystemBack() async {
+    if (_tabHistory.isNotEmpty) {
+      setState(() => selectedTab = _tabHistory.removeLast());
+      return false;
+    }
+    if (selectedTab != 0) {
+      setState(() => selectedTab = 0);
+      return false;
+    }
+    return true;
+  }
+
+  void _requestStopScan() {
+    if (!loading && !analyzing) return;
+    setState(() {
+      _stopRequested = true;
+      status = 'جارٍ إيقاف الفحص...';
+    });
+  }
   String resultFilter = 'all';
   String reportSearch = '';
   String reportFrameFilter = 'all';
@@ -441,7 +471,17 @@ class _ScannerPageState extends State<ScannerPage> {
   String proximityTarget = '1d'; // 1d, 4h, both
   bool showAllPairs = false;
 
-  Future<void> runFullScan() async { final ok = await scan(); if (!ok || !mounted || coins.isEmpty) return; await analyzeOrderBlocks(); if (mounted) setState(() { lastScanAt = DateTime.now(); selectedTab = 2; }); }
+  Future<void> runFullScan() async {
+    if (loading || analyzing) return;
+    _stopRequested = false;
+    final ok = await scan();
+    if (!ok || !mounted || coins.isEmpty || _stopRequested) return;
+    await analyzeOrderBlocks();
+    if (mounted && !_stopRequested) {
+      lastScanAt = DateTime.now();
+      _navigateToTab(2);
+    }
+  }
 
   String status = 'اضغط على تحديث لجلب أزواج Binance Spot';
 
@@ -524,6 +564,7 @@ class _ScannerPageState extends State<ScannerPage> {
   // =====================================================
 
   Future<bool> scan() async {
+    if (loading || analyzing) return false;
     setState(() { loading = true; status = 'جارٍ الاتصال بـ Binance...'; });
 
     try {
@@ -539,6 +580,7 @@ class _ScannerPageState extends State<ScannerPage> {
         );
       }
 
+      if (_stopRequested) return false;
       final data =
           jsonDecode(response.body) as List<dynamic>;
 
@@ -579,6 +621,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
       if (!mounted) return false;
 
+      if (_stopRequested) return false;
       setState(() {
         hasAnalysisRun = false;
         obZones1D.clear();
@@ -592,11 +635,14 @@ class _ScannerPageState extends State<ScannerPage> {
     } catch (e) {
       if (!mounted) return false;
 
-      setState(() { status = 'تعذر الفحص: $e'; });
+      if (!_stopRequested) setState(() { status = 'تعذر الفحص: $e'; });
       return false;
     } finally {
       if (mounted) {
-        setState(() => loading = false);
+        setState(() {
+          loading = false;
+          if (_stopRequested) status = 'تم إيقاف الفحص';
+        });
       }
     }
   }
@@ -680,7 +726,7 @@ class _ScannerPageState extends State<ScannerPage> {
   // =====================================================
 
   Future<void> analyzeOrderBlocks() async {
-    if (coins.isEmpty || analyzing) return;
+    if (coins.isEmpty || analyzing || _stopRequested) return;
 
     setState(() {
       analyzing = true;
@@ -698,6 +744,7 @@ class _ScannerPageState extends State<ScannerPage> {
       const batchSize = 3;
 
       for (int i = 0; i < coins.length; i += batchSize) {
+        if (_stopRequested) break;
         final end = (i + batchSize < coins.length)
             ? i + batchSize
             : coins.length;
@@ -720,7 +767,7 @@ class _ScannerPageState extends State<ScannerPage> {
           }),
         );
 
-        if (!mounted) return;
+        if (!mounted || _stopRequested) break;
 
         setState(() {
           for (final result in results) {
@@ -752,6 +799,7 @@ class _ScannerPageState extends State<ScannerPage> {
       }
     } catch (e) {
       if (!mounted) return;
+      if (_stopRequested) return;
 
       setState(() {
         status = 'تعذر التحليل: $e';
@@ -761,12 +809,18 @@ class _ScannerPageState extends State<ScannerPage> {
         setState(() {
           analyzing = false;
 
-          status += displayedCoins.isEmpty
-              ? ' | لا توجد عملات لديها OB صالح'
-              : ' | الترتيب من الأقرب إلى الأبعد';
+          if (_stopRequested) {
+            status = 'تم إيقاف الفحص عند ${analyzedSymbols.length} من ${coins.length} زوجاً';
+          } else {
+            status += displayedCoins.isEmpty
+                ? ' | لا توجد عملات لديها OB صالح'
+                : ' | الترتيب من الأقرب إلى الأبعد';
+          }
         });
-        lastScanAt = DateTime.now();
-        await _saveLatestScan();
+        if (!_stopRequested) {
+          lastScanAt = DateTime.now();
+          await _saveLatestScan();
+        }
       }
     }
   }
@@ -1218,10 +1272,15 @@ class _ScannerPageState extends State<ScannerPage> {
       )),
       const SizedBox(width: 8),
       Expanded(child: ElevatedButton.icon(
-        onPressed: loading || analyzing ? null : runFullScan,
-        icon: const Icon(Icons.search),
-        label: Text(_tr('بدء فحص السوق','Lancer l’analyse du marché','Start market scan')),
-        style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 17)),
+        onPressed: loading || analyzing ? _requestStopScan : runFullScan,
+        icon: Icon(loading || analyzing ? Icons.stop_circle : Icons.search),
+        label: Text(loading || analyzing
+            ? _tr('إيقاف الفحص','Arrêter l’analyse','Stop scan')
+            : _tr('بدء فحص السوق','Lancer l’analyse du marché','Start market scan')),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: loading || analyzing ? Colors.red.shade700 : neon,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 17)),
       )),
     ]),
     const SizedBox(height: 18),
@@ -1261,7 +1320,7 @@ class _ScannerPageState extends State<ScannerPage> {
       ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
     ElevatedButton.icon(
-      onPressed: hasAnalysisRun ? () => setState(() => selectedTab=2) : null,
+      onPressed: hasAnalysisRun ? () => _navigateToTab(2) : null,
       icon: const Icon(Icons.history), label: const Text('عرض آخر نتائج الفحص'),
       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: neon), padding: const EdgeInsets.symmetric(vertical: 14)),
     ),
@@ -1282,7 +1341,7 @@ class _ScannerPageState extends State<ScannerPage> {
     panel(Text(_tr('ملخص معايير الفحص','Résumé des critères','Scan criteria summary'), style: TextStyle(color: primaryText, fontSize: 17, fontWeight: FontWeight.bold))),
     panel(Text(_conditionsSummary(), style: TextStyle(color: primaryText))),
     ElevatedButton.icon(onPressed: _openConditions, icon: const Icon(Icons.tune), label: const Text('تعديل شروط الفحص')),
-    ElevatedButton(onPressed: () => setState(() => selectedTab=0), child: const Text('العودة إلى الرئيسية')),
+    ElevatedButton(onPressed: () => _navigateToTab(0), child: const Text('العودة إلى الرئيسية')),
   ]);
 
   Widget resultsView() => Column(children: [
@@ -1317,7 +1376,7 @@ class _ScannerPageState extends State<ScannerPage> {
           IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-            onPressed: () => setState(() => selectedTab = 0),
+            onPressed: () => _navigateToTab(0),
             icon: const Icon(Icons.arrow_forward, color: neon, size: 23),
             tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
           ),
@@ -1785,7 +1844,9 @@ class _ScannerPageState extends State<ScannerPage> {
       reportsView(),
       settingsView(),
     ];
-    return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: Scaffold(
+    return Directionality(textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr, child: WillPopScope(
+      onWillPop: _handleSystemBack,
+      child: Scaffold(
       backgroundColor: pageBackground,
       appBar: selectedTab == 0 || selectedTab == 2 ? null : AppBar(
         title: Text(_pageTitle(), style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .2)),
@@ -1810,7 +1871,7 @@ class _ScannerPageState extends State<ScannerPage> {
         selectedIndex: selectedTab == 3 ? 1 : selectedTab == 4 ? 2 : selectedTab == 5 ? 3 : 0,
         onDestinationSelected: (value) {
           const destinationTabs = [0, 3, 4, 5];
-          setState(() => selectedTab = destinationTabs[value]);
+          _navigateToTab(destinationTabs[value]);
         },
         destinations: [
           NavigationDestination(icon: Icon(Icons.home), label: _tr('الرئيسية','Accueil','Home')),
