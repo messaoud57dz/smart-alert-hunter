@@ -21,6 +21,23 @@ SWING_LOOKBACK = 10
 CANDLE_LIMIT = 1000
 HTTP_TIMEOUT = 20
 
+# Stablecoin base assets excluded from scanner and background alerts.
+STABLECOIN_BASE_ASSETS = {
+    "USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE",
+    "USDS", "USDD", "PYUSD", "USD1", "UST", "USTC", "BFUSD", "RLUSD",
+    "EURI", "AEUR", "EURC", "EURT", "GUSD", "SUSD", "LUSD", "FRAX",
+    "MIM", "USDX", "USDK", "USDN", "USN", "USDJ", "XUSD", "USDB",
+    "USDL", "USDF", "USD0", "USDA", "USYC", "USDTB",
+}
+
+
+def is_stablecoin_symbol(symbol):
+    normalized = str(symbol or "").strip().upper()
+    if not normalized.endswith("USDT") or len(normalized) <= 4:
+        return False
+    return normalized[:-4] in STABLECOIN_BASE_ASSETS
+
+
 
 def log(message):
     print(message, flush=True)
@@ -150,12 +167,12 @@ def load_market_snapshot():
             "price": float(row.get("lastPrice") or 0),
             "volume": float(row.get("quoteVolume") or 0),
         }
-        for row in tickers if str(row.get("symbol", "")).endswith("USDT")
+        for row in tickers if str(row.get("symbol", "")).endswith("USDT")\n        and not is_stablecoin_symbol(row.get("symbol"))
     }
 
 
 def should_scan_symbol(symbol, market, filters):
-    if not symbol.endswith("USDT") or symbol not in market:
+    if is_stablecoin_symbol(symbol) or not symbol.endswith("USDT") or symbol not in market:
         return False
     row = market[symbol]
     price = row["price"]
@@ -382,6 +399,9 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
         f"timeframe target={filters.get('proximityTarget', '1d')}")
     sent = 0
     for symbol in sorted(set(symbols)):
+        if is_stablecoin_symbol(symbol):
+            log(f"{symbol}: skipped stablecoin pair")
+            continue
         if not should_scan_symbol(symbol, market, filters):
             continue
         try:
