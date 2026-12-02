@@ -1099,6 +1099,7 @@ class _ScannerPageState extends State<ScannerPage> {
     );
   }
   void _openConditions() {
+    const conditionAccent = Color(0xFF249B55);
     final customPriceController = TextEditingController(text: maxPrice?.toString() ?? '');
     final customVolumeController = TextEditingController(text: minVolume?.toStringAsFixed(0) ?? '');
     final symbolController = TextEditingController(text: customSymbol);
@@ -1113,14 +1114,14 @@ class _ScannerPageState extends State<ScannerPage> {
           margin: const EdgeInsets.symmetric(vertical: 5),
           decoration: BoxDecoration(
             color: darkMode ? const Color(0xFF042A13) : const Color(0xFFDCE9DE),
-            border: Border.all(color: darkMode ? neon.withOpacity(.8) : const Color(0xFF76B783)),
+            border: Border.all(color: darkMode ? conditionAccent.withOpacity(.8) : const Color(0xFF76B783)),
             borderRadius: BorderRadius.circular(16),
           ),
           child: ExpansionTile(
             initiallyExpanded: false,
-            iconColor: neon,
-            collapsedIconColor: neon,
-            leading: Icon(icon, color: neon),
+            iconColor: conditionAccent,
+            collapsedIconColor: conditionAccent,
+            leading: Icon(icon, color: conditionAccent),
             title: Text(_label(title), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
             children: [Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 12), child: child)],
           ),
@@ -1128,7 +1129,7 @@ class _ScannerPageState extends State<ScannerPage> {
         Widget choice<T>(String title, T value, T current, ValueChanged<T> change) => RadioListTile<T>(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          activeColor: darkMode ? neon : const Color(0xFF23843A),
+          activeColor: conditionAccent,
           title: Text(_label(title), style: TextStyle(color: primaryText, fontSize: 13)),
           value: value,
           groupValue: current,
@@ -1138,7 +1139,7 @@ class _ScannerPageState extends State<ScannerPage> {
           height: MediaQuery.of(context).size.height * .96,
           child: Column(children: [
             Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-              const Icon(Icons.tune, color: neon),
+              const Icon(Icons.tune, color: conditionAccent),
               const SizedBox(width: 8),
               Expanded(child: Text(_tr('شروط الفحص','Conditions de scan','Scan conditions'), style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 21, fontWeight: FontWeight.bold))),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: Icon(Icons.close, color: darkMode ? Colors.white : const Color(0xFF294936))),
@@ -1186,13 +1187,13 @@ class _ScannerPageState extends State<ScannerPage> {
               Expanded(child: OutlinedButton.icon(
                 onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
-                style: OutlinedButton.styleFrom(foregroundColor: darkMode ? neon : const Color(0xFF23843A), side: BorderSide(color: darkMode ? neon : const Color(0xFF23843A))),
+                style: OutlinedButton.styleFrom(foregroundColor: conditionAccent, side: const BorderSide(color: conditionAccent)),
               )),
               const SizedBox(width: 8),
               Expanded(child: ElevatedButton.icon(
                 onPressed: () { setState(() {}); Navigator.pop(sheetContext); },
                 icon: const Icon(Icons.check), label: Text(_tr('اعتماد الشروط','Appliquer les conditions','Apply conditions')),
-                style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black),
+                style: ElevatedButton.styleFrom(backgroundColor: conditionAccent, foregroundColor: Colors.black),
               )),
             ])),
           ]),
@@ -1213,7 +1214,7 @@ class _ScannerPageState extends State<ScannerPage> {
     }
   }
 
-  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = neon}) => Container(
+  Widget _pageHeader(IconData icon, String title, String subtitle, {Color accent = conditionAccent}) => Container(
     margin: const EdgeInsets.fromLTRB(6, 8, 6, 10),
     padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
     decoration: BoxDecoration(
@@ -1366,11 +1367,11 @@ class _ScannerPageState extends State<ScannerPage> {
     ),
     panel(Column(children: [
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        const Icon(Icons.verified, color: neon),
+        const Icon(Icons.verified, color: conditionAccent),
         const SizedBox(width: 6),
         Text(_tr('ملخص شروط الفحص','Résumé des conditions','Scan conditions summary'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
         const Spacer(),
-        IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: neon)),
+        IconButton(onPressed: _openConditions, icon: const Icon(Icons.edit, color: conditionAccent)),
       ]),
       Text(_conditionsSummary(), textAlign: TextAlign.center, style: TextStyle(color: primaryText, height: 1.5)),
     ])),
@@ -1402,16 +1403,16 @@ class _ScannerPageState extends State<ScannerPage> {
       _metric((obZones1D.values.where(isValidZone).length + obZones4H.values.where(isValidZone).length).toString(), _tr('إجمالي مناطق OB','Total des zones OB','Total OB zones'), Icons.check_circle),
     ]),
     panel(Row(children: [
-      const Icon(Icons.access_time, color: neon),
+      const Icon(Icons.access_time, color: conditionAccent),
       const SizedBox(width: 8),
       Expanded(child: Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${lastScanAt?.toLocal().toString().substring(0,16) ?? _tr('لم يتم الفحص بعد','Aucune analyse pour le moment','Not scanned yet')}', style: TextStyle(color: primaryText))),
-      if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: neon)),
+      if (loading || analyzing) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: conditionAccent)),
     ])),
     if (analyzing || (hasAnalysisRun && analyzedSymbols.isNotEmpty))
       panel(Column(children: [
         Row(children: [
           Expanded(child: Text(_tr('تقدم تحليل الأزواج','Progression de l’analyse des paires','Pair analysis progress'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
-          Text('${(analysisProgress * 100).round()}%', style: const TextStyle(color: neon, fontWeight: FontWeight.bold, fontSize: 16)),
+          Text('${(analysisProgress * 100).round()}%', style: const TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 16)),
         ]),
         const SizedBox(height: 9),
         ClipRRect(
@@ -1419,7 +1420,7 @@ class _ScannerPageState extends State<ScannerPage> {
           child: LinearProgressIndicator(
             value: analysisProgress,
             minHeight: 10,
-            color: neon,
+            color: conditionAccent,
             backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
           ),
         ),
@@ -1433,7 +1434,7 @@ class _ScannerPageState extends State<ScannerPage> {
     ElevatedButton.icon(
       onPressed: hasAnalysisRun ? () => _navigateToTab(2) : null,
       icon: const Icon(Icons.history), label: Text(_tr('عرض آخر نتائج الفحص','Voir les derniers résultats','View latest scan results')),
-      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: neon), padding: const EdgeInsets.symmetric(vertical: 14)),
+      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF063E1D), foregroundColor: Colors.white, side: const BorderSide(color: conditionAccent), padding: const EdgeInsets.symmetric(vertical: 14)),
     ),
     panel(Column(children: [
       Text(_tr('أحدث النتائج','Derniers résultats','Latest results'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
@@ -1442,7 +1443,7 @@ class _ScannerPageState extends State<ScannerPage> {
         Expanded(child: Text(c.symbol, textDirection: TextDirection.ltr, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
         Text(c.price.toString(), style: TextStyle(color: primaryText)),
         const SizedBox(width: 8),
-        Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: neon)),
+        Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: conditionAccent)),
       ])),
     ])),
   ]);
