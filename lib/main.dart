@@ -193,7 +193,9 @@ class _ScannerPageState extends State<ScannerPage> {
   }
 
   Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFE6EEE7);
-  Color get primaryText => darkMode ? Colors.white : const Color(0xFF12351D);
+  Color get primaryText => appLanguage == 'ar'
+      ? (darkMode ? Colors.white : const Color(0xFF12351D))
+      : (darkMode ? const Color(0xFF8BE0A8) : const Color(0xFF168344));
   Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
 
   @override
