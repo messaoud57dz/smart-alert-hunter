@@ -106,7 +106,7 @@ class PushNotificationService {
       title: title,
       body: body,
       symbol: _extractSymbol(message.data),
-      receivedAt: DateTime.now().toIso8601String(),
+      receivedAt: (message.sentTime ?? DateTime.now()).toIso8601String(),
       id: message.messageId ?? message.hashCode.toString(),
     );
   }
