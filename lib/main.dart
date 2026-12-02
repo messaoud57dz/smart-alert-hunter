@@ -408,13 +408,17 @@ class _ScannerPageState extends State<ScannerPage> {
     });
   }
 
-  Future<bool> _handleSystemBack() async {
+  void _goBackToPreviousTab() {
     if (_tabHistory.isNotEmpty) {
       setState(() => selectedTab = _tabHistory.removeLast());
-      return false;
-    }
-    if (selectedTab != 0) {
+    } else if (selectedTab != 0) {
       setState(() => selectedTab = 0);
+    }
+  }
+
+  Future<bool> _handleSystemBack() async {
+    if (_tabHistory.isNotEmpty || selectedTab != 0) {
+      _goBackToPreviousTab();
       return false;
     }
     return true;
@@ -1376,7 +1380,7 @@ class _ScannerPageState extends State<ScannerPage> {
           IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-            onPressed: () => _navigateToTab(0),
+            onPressed: _goBackToPreviousTab,
             icon: const Icon(Icons.arrow_forward, color: neon, size: 23),
             tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
           ),
