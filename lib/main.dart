@@ -1389,7 +1389,7 @@ class _ScannerPageState extends State<ScannerPage> {
             ? _tr('إيقاف الفحص','Arrêter l’analyse','Stop scan')
             : _tr('بدء فحص السوق','Lancer l’analyse du marché','Start market scan')),
         style: ElevatedButton.styleFrom(
-          backgroundColor: loading || analyzing ? Colors.red.shade700 : neon,
+          backgroundColor: loading || analyzing ? Colors.red.shade700 : const Color(0xFF249B55),
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 17)),
       )),
