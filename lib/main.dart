@@ -140,10 +140,11 @@ class ScannerPage extends StatefulWidget {
   State<ScannerPage> createState() => _ScannerPageState();
 }
 
-class _ScannerPageState extends State<ScannerPage> {
+class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   String appLanguage = 'ar';
   bool darkMode = true;
+  String appearanceMode = 'system';
   bool continuousObMonitoringEnabled = false;
   final Set<String> enabledAlertSymbols = <String>{};
 
@@ -201,6 +202,7 @@ class _ScannerPageState extends State<ScannerPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _restoreInitialData();
     openAlertsFromNotification.addListener(_handleNotificationNavigation);
     notificationSymbolToCopy.addListener(_handleNotificationSymbolCopy);
@@ -228,6 +230,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     openAlertsFromNotification.removeListener(_handleNotificationNavigation);
     notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
     super.dispose();
@@ -239,13 +242,16 @@ class _ScannerPageState extends State<ScannerPage> {
     setState(() {
       appLanguage = prefs.getString('smart_alert_language') ?? 'ar';
       appFontLanguage.value = appLanguage;
-      darkMode = prefs.getBool('smart_alert_dark_mode') ?? true;
+      appearanceMode = prefs.getString('smart_alert_appearance_mode') ?? 'system';
+      darkMode = appearanceMode == 'system'
+          ? WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark
+          : appearanceMode == 'dark';
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
       enabledAlertSymbols
         ..clear()
         ..addAll((prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[])
             .where((symbol) => !isStablecoinSymbol(symbol)));
-      appThemeMode.value = darkMode ? ThemeMode.dark : ThemeMode.light;
+      appThemeMode.value = appearanceMode == 'system' ? ThemeMode.system : darkMode ? ThemeMode.dark : ThemeMode.light;
     });
     await _syncCloudSettings();
   }
@@ -288,6 +294,35 @@ class _ScannerPageState extends State<ScannerPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('smart_alert_continuous_ob_monitoring', value);
     await _syncCloudSettings();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (appearanceMode != 'system' || !mounted) return;
+    setState(() => darkMode = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark);
+  }
+
+  Future<void> _setAppearanceMode(String value) async {
+    appearanceMode = value;
+    final systemDark = WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark;
+    setState(() => darkMode = value == 'system' ? systemDark : value == 'dark');
+    appThemeMode.value = value == 'system' ? ThemeMode.system : value == 'dark' ? ThemeMode.dark : ThemeMode.light;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('smart_alert_appearance_mode', value);
+    await prefs.setBool('smart_alert_dark_mode', darkMode);
+  }
+
+  void _chooseAppearanceMode() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: darkMode ? const Color(0xFF001B0B) : Colors.white,
+      builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(title: Text(_tr('مظهر التطبيق','Apparence','App appearance'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+        RadioListTile<String>(value: 'system', groupValue: appearanceMode, title: Text(_tr('تلقائي حسب الهاتف','Automatique (téléphone)','Automatic (system)'), style: TextStyle(color: primaryText)), onChanged: (v) { if (v != null) { _setAppearanceMode(v); Navigator.pop(sheetContext); } }),
+        RadioListTile<String>(value: 'light', groupValue: appearanceMode, title: Text(_tr('فاتح','Clair','Light'), style: TextStyle(color: primaryText)), onChanged: (v) { if (v != null) { _setAppearanceMode(v); Navigator.pop(sheetContext); } }),
+        RadioListTile<String>(value: 'dark', groupValue: appearanceMode, title: Text(_tr('داكن','Sombre','Dark'), style: TextStyle(color: primaryText)), onChanged: (v) { if (v != null) { _setAppearanceMode(v); Navigator.pop(sheetContext); } }),
+      ])),
+    );
   }
 
   Future<void> _setDarkMode(bool value) async {
@@ -2121,13 +2156,12 @@ class _ScannerPageState extends State<ScannerPage> {
       subtitle: Text(appLanguage == 'ar' ? 'العربية' : appLanguage == 'fr' ? 'Français' : 'English', style: TextStyle(color: secondaryText)),
       trailing: Icon(Icons.chevron_right, color: secondaryText),
     )),
-    panel(SwitchListTile(
-      value: darkMode,
-      onChanged: _setDarkMode,
-      secondary: Icon(darkMode ? Icons.dark_mode : Icons.light_mode, color: neon),
-      title: Text(_tr('الوضع الداكن','Mode sombre','Dark mode'), style: TextStyle(color: primaryText)),
-      subtitle: Text(darkMode ? _tr('مفعّل','Activé','On') : _tr('الوضع الفاتح مفعّل','Mode clair activé','Light mode on'), style: TextStyle(color: secondaryText)),
-      activeColor: neon,
+    panel(ListTile(
+      onTap: _chooseAppearanceMode,
+      leading: Icon(appearanceMode == 'system' ? Icons.brightness_auto : darkMode ? Icons.dark_mode : Icons.light_mode, color: neon),
+      title: Text(_tr('مظهر التطبيق','Apparence','App appearance'), style: TextStyle(color: primaryText)),
+      subtitle: Text(appearanceMode == 'system' ? _tr('تلقائي حسب إعداد الهاتف','Automatique selon le téléphone','Automatic — follows phone') : appearanceMode == 'dark' ? _tr('الوضع الداكن','Mode sombre','Dark mode') : _tr('الوضع الفاتح','Mode clair','Light mode'), style: TextStyle(color: secondaryText)),
+      trailing: Icon(Icons.chevron_right, color: secondaryText),
     )),
     panel(ListTile(
       leading: const Icon(Icons.notifications_active_outlined, color: neon),
@@ -2245,7 +2279,7 @@ class _ScannerPageState extends State<ScannerPage> {
     switch (selectedTab) {
       case 1: return const Color(0xFFB58CFF);
       case 2: return const Color(0xFFFFB547);
-      case 3: return const Color(0xFF35C978);
+      case 3: return const Color(0xFF27B6A5);
       case 4: return const Color(0xFF55B6FF);
       case 5: return const Color(0xFFD28BFF);
       case 6: return const Color(0xFF42C7D8);
