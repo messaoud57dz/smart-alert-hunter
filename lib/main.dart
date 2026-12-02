@@ -152,6 +152,24 @@ class _ScannerPageState extends State<ScannerPage> {
       'أقل من أو يساوي 1 USDT': ['Inférieur ou égal à 1 USDT', 'Less than or equal to 1 USDT'],
       'أقل من أو يساوي 2 USDT': ['Inférieur ou égal à 2 USDT', 'Less than or equal to 2 USDT'],
       'بدون حد للسعر': ['Sans limite de prix', 'No price limit'],
+      'بدون حد أدنى': ['Aucun minimum', 'No minimum'],
+      'مثال: BTCUSDT': ['Exemple : BTCUSDT', 'Example: BTCUSDT'],
+      'بدون شرط اقتراب': ['Sans condition de proximité', 'No proximity condition'],
+      'منطقة OB اليومية (1D)': ['Zone OB journalière (1D)', 'Daily OB zone (1D)'],
+      'منطقة OB أربع ساعات (4H)': ['Zone OB de 4 heures (4H)', '4-hour OB zone (4H)'],
+      'اعتماد الشروط': ['Appliquer les conditions', 'Apply conditions'],
+      'مسافة 1D': ['Distance 1D', '1D distance'],
+      'مسافة 4H': ['Distance 4H', '4H distance'],
+      'العملة': ['Paire', 'Pair'],
+      'السعر الحالي': ['Prix actuel', 'Current price'],
+      'السعر العلوي': ['Prix supérieur', 'Upper price'],
+      'السعر السفلي': ['Prix inférieur', 'Lower price'],
+      'حجم 24 ساعة': ['Volume 24 h', '24h volume'],
+      'آخر فحص': ['Dernière analyse', 'Last scan'],
+      'تقدم تحليل الأزواج': ['Progression de l’analyse des paires', 'Pair analysis progress'],
+      'زوج مفحوص': ['Paires filtrées', 'Pairs filtered'],
+      'إجمالي مناطق OB': ['Total des zones OB', 'Total OB zones'],
+      'مسافة ${p.toStringAsFixed(0)}% أو أقل': ['Distance de ${p.toStringAsFixed(0)}% ou moins', '${p.toStringAsFixed(0)}% distance or less'],
       'بدون حد أعلى': ['Sans limite supérieure', 'No upper limit'],
       'تحليل الفريمين 1D + 4H': ['Analyser les deux unités 1D + 4H', 'Analyze both timeframes 1D + 4H'],
       'تحليل يومي فقط (1D)': ['Journalier uniquement (1D)', 'Daily only (1D)'],
@@ -428,7 +446,7 @@ class _ScannerPageState extends State<ScannerPage> {
     if (!loading && !analyzing) return;
     setState(() {
       _stopRequested = true;
-      status = 'جارٍ إيقاف الفحص...';
+      status = _tr('جارٍ إيقاف الفحص...','Arrêt de l’analyse...','Stopping scan...');
     });
   }
   String resultFilter = 'all';
@@ -487,7 +505,7 @@ class _ScannerPageState extends State<ScannerPage> {
     }
   }
 
-  String status = 'اضغط على تحديث لجلب أزواج Binance Spot';
+  String status = '';
 
   List<Coin> coins = [];
 
@@ -569,7 +587,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
   Future<bool> scan() async {
     if (loading || analyzing) return false;
-    setState(() { loading = true; status = 'جارٍ الاتصال بـ Binance...'; });
+    setState(() { loading = true; status = _tr('جارٍ الاتصال بـ Binance...','Connexion à Binance...','Connecting to Binance...'); });
 
     try {
       final response = await http.get(
@@ -580,7 +598,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
       if (response.statusCode != 200) {
         throw Exception(
-          'استجابة Binance: ${response.statusCode}',
+          _tr('استجابة Binance: ${response.statusCode}','Réponse Binance : ${response.statusCode}','Binance response: ${response.statusCode}'),
         );
       }
 
@@ -633,19 +651,19 @@ class _ScannerPageState extends State<ScannerPage> {
         analyzedSymbols.clear();
         coins = found;
         status =
-            'تم الفحص: ${found.length} زوجاً يطابق شروط السعر والسيولة';
+            _tr('تم الفحص: ${found.length} زوجاً يطابق شروط السعر والسيولة','Analyse terminée : ${found.length} paires respectent les critères de prix et de liquidité','Scan complete: ${found.length} pairs match price and liquidity filters');
       });
       return true;
     } catch (e) {
       if (!mounted) return false;
 
-      if (!_stopRequested) setState(() { status = 'تعذر الفحص: $e'; });
+      if (!_stopRequested) setState(() { status = _tr('تعذر الفحص: $e','Échec de l’analyse : $e','Scan failed: $e'); });
       return false;
     } finally {
       if (mounted) {
         setState(() {
           loading = false;
-          if (_stopRequested) status = 'تم إيقاف الفحص';
+          if (_stopRequested) status = _tr('تم إيقاف الفحص','Analyse arrêtée','Scan stopped');
         });
       }
     }
@@ -741,7 +759,7 @@ class _ScannerPageState extends State<ScannerPage> {
       analyzedSymbols.clear();
 
       status =
-          'جارٍ تحليل ICT Order Blocks على 1D و4H...';
+          _tr('جارٍ تحليل ICT Order Blocks على 1D و4H...','Analyse des ICT Order Blocks sur 1D et 4H...','Analyzing ICT Order Blocks on 1D and 4H...');
     });
 
     try {
@@ -794,11 +812,7 @@ class _ScannerPageState extends State<ScannerPage> {
 
           final validCoins = displayedCoins.length;
 
-          status =
-              'تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً'
-              ' | ICT OB 1D: $valid1D'
-              ' | ICT OB 4H: $valid4H'
-              ' | العملات الصالحة: $validCoins';
+          status = _tr('تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | العملات الصالحة: $validCoins','${analyzedSymbols.length} sur ${coins.length} paires analysées | ICT OB 1D : $valid1D | ICT OB 4H : $valid4H | Paires valides : $validCoins','Analyzed ${analyzedSymbols.length} of ${coins.length} pairs | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | Valid pairs: $validCoins');
         });
       }
     } catch (e) {
@@ -806,7 +820,7 @@ class _ScannerPageState extends State<ScannerPage> {
       if (_stopRequested) return;
 
       setState(() {
-        status = 'تعذر التحليل: $e';
+        status = _tr('تعذر التحليل: $e','Échec de l’analyse : $e','Analysis failed: $e');
       });
     } finally {
       if (mounted) {
@@ -814,11 +828,11 @@ class _ScannerPageState extends State<ScannerPage> {
           analyzing = false;
 
           if (_stopRequested) {
-            status = 'تم إيقاف الفحص عند ${analyzedSymbols.length} من ${coins.length} زوجاً';
+            status = _tr('تم إيقاف الفحص عند ${analyzedSymbols.length} من ${coins.length} زوجاً','Analyse arrêtée à ${analyzedSymbols.length} sur ${coins.length} paires','Scan stopped at ${analyzedSymbols.length} of ${coins.length} pairs');
           } else {
             status += displayedCoins.isEmpty
-                ? ' | لا توجد عملات لديها OB صالح'
-                : ' | الترتيب من الأقرب إلى الأبعد';
+                ? _tr(' | لا توجد عملات لديها OB صالح',' | Aucune paire avec OB valide',' | No pairs have a valid OB')
+                : _tr(' | الترتيب من الأقرب إلى الأبعد',' | Tri de la plus proche à la plus éloignée',' | Sorted nearest to farthest');
           }
         });
         if (!_stopRequested) {
@@ -1139,7 +1153,7 @@ class _ScannerPageState extends State<ScannerPage> {
               ]), Icons.show_chart),
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
-                  choice(p == null ? 'بدون شرط اقتراب' : 'مسافة ${p.toStringAsFixed(0)}% أو أقل', p, proximityPercent, (v) => proximityPercent=v),
+                  choice(p == null ? 'بدون شرط اقتراب' : _tr('مسافة ${p.toStringAsFixed(0)}% أو أقل','Distance de ${p.toStringAsFixed(0)}% ou moins','${p.toStringAsFixed(0)}% distance or less'), p, proximityPercent, (v) => proximityPercent=v),
                 TextField(controller: customDistanceController, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('تحديد مسافة مخصصة (%)','Définir une distance personnalisée (%)','Set custom distance (%)'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){proximityPercent=n; setSheet((){}); setState((){});} }),
               ]), Icons.radar),
               section('6. منطقة الاقتراب', Column(children: [
