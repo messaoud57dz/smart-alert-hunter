@@ -995,6 +995,25 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     child: child,
   );
 
+  // Blue report-page frame theme; trading result colors remain independent.
+  Widget _reportPanel(Widget child) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: darkMode
+            ? const [Color(0xFF102D43), Color(0xFF071A2A), Color(0xFF0B2438)]
+            : const [Color(0xFFE8F5FF), Color(0xFFF8FCFF), Color(0xFFDDEEFF)],
+      ),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: const Color(0xFF55B6FF).withOpacity(darkMode ? .48 : .55), width: 1.1),
+      boxShadow: [BoxShadow(color: const Color(0xFF55B6FF).withOpacity(darkMode ? .09 : .07), blurRadius: 12, offset: const Offset(0, 4))],
+    ),
+    child: child,
+  );
+
   Widget _metric(String value, String label, IconData icon) => Expanded(
     child: AspectRatio(
       aspectRatio: 1,
@@ -1630,7 +1649,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           hintStyle: TextStyle(color: secondaryText, fontSize: 12),
           prefixIcon: Icon(Icons.search, color: conditionAccent),
           filled: true,
-          fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+          fillColor: darkMode ? const Color(0xFF0A263A) : const Color(0xFFEAF5FF),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
         ),
         onChanged: (value) => setState(() => notificationSearch = value),
@@ -1882,7 +1901,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   Widget _scanComparisonPanel() {
     if (scanHistory.length < 2) {
-      return panel(Text(
+      return _reportPanel(Text(
         _tr('ستظهر المقارنة بعد إتمام فحصين على الأقل.',
             'La comparaison sera disponible après au moins deux analyses.',
             'Comparison will be available after at least two completed scans.'),
@@ -1913,7 +1932,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             style: TextStyle(color: secondaryText, fontSize: 10)),
       ]),
     );
-    return panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_tr('مقارنة آخر فحص بالفحص السابق','Comparaison avec l’analyse précédente','Latest scan vs previous scan'),
           style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       const SizedBox(height: 5),
@@ -1946,7 +1965,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       decoration: InputDecoration(
         hintText: _tr('ابحث عن عملة مثل BTCUSDT','Rechercher une paire, ex. BTCUSDT','Search a coin, e.g. BTCUSDT'),
         hintStyle: TextStyle(color: secondaryText),
-        prefixIcon: Icon(Icons.search, color: neon),
+        prefixIcon: const Icon(Icons.search, color: Color(0xFF55B6FF)),
         filled: true,
         fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
@@ -1960,8 +1979,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           label: Text(frame.$2),
           selected: reportFrameFilter == frame.$1,
           onSelected: (_) => setState(() => reportFrameFilter = frame.$1),
-          selectedColor: neon,
-          backgroundColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
+          selectedColor: const Color(0xFF55B6FF),
+          backgroundColor: darkMode ? const Color(0xFF0A263A) : const Color(0xFFEAF5FF),
           labelStyle: TextStyle(color: reportFrameFilter == frame.$1 ? Colors.black : primaryText),
           visualDensity: VisualDensity.compact,
         ),
@@ -1978,7 +1997,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           visualDensity: VisualDensity.compact,
         ),
     ]),
-    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Icon(Icons.compare_arrows_rounded, color: conditionAccent),
         const SizedBox(width: 8),
@@ -1988,18 +2007,18 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       _scanComparisonPanel(),
     ])),
-    panel(Row(children: [
+    _reportPanel(Row(children: [
       Expanded(child: _reportMetric(_tr('الأزواج المفحوصة','Paires analysées','Pairs scanned'), coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
       Expanded(child: _reportMetric('OB 4H', obZones4H.values.where(isValidZone).length.toString())),
     ])),
-    panel(Row(children: [
+    _reportPanel(Row(children: [
       Expanded(child: _reportMetric(_tr('عملات بمناطق صالحة','Paires avec zones valides','Coins with valid zones'), displayedCoins.length.toString())),
       Expanded(child: _reportMetric(_tr('عمليات الفحص المحفوظة','Analyses enregistrées','Saved scans'), scanHistory.length.toString())),
     ])),
-    panel(Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${_reportDateLabel(lastScanAt?.toIso8601String())}', style: TextStyle(color: secondaryText))),
+    _reportPanel(Text('${_tr('آخر فحص','Dernière analyse','Last scan')}: ${_reportDateLabel(lastScanAt?.toIso8601String())}', style: TextStyle(color: secondaryText))),
 
-    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Icon(Icons.donut_small, color: neon, size: 19),
         const SizedBox(width: 8),
@@ -2020,7 +2039,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       Text(_tr('النسب محسوبة من نتائج الفحص الحالية فقط.','Pourcentages calculés sur le scan actuel.','Percentages use the current scan only.'),
           style: TextStyle(color: secondaryText, fontSize: 10)),
     ])),
-    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Icon(Icons.near_me, color: neon, size: 19),
         const SizedBox(width: 8),
@@ -2038,7 +2057,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           'A smaller distance means price is closer to demand; it is not an entry signal by itself.'),
           style: TextStyle(color: secondaryText, fontSize: 10, height: 1.35)),
     ])),
-    panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 19),
         const SizedBox(width: 8),
@@ -2062,15 +2081,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         onPressed: filteredReportCoins.isEmpty ? null : _copyReportCsv,
         icon: const Icon(Icons.file_download),
         label: Text(_tr('نسخ CSV','Copier CSV','Copy CSV')),
-        style: ElevatedButton.styleFrom(backgroundColor: neon, foregroundColor: Colors.black),
+        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF55B6FF), foregroundColor: const Color(0xFF062033)),
       )),
     ]),
-    panel(ExpansionTile(
+    _reportPanel(ExpansionTile(
       initiallyExpanded: false,
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: 8),
-      collapsedIconColor: neon,
-      iconColor: neon,
+      collapsedIconColor: const Color(0xFF55B6FF),
+      iconColor: const Color(0xFF55B6FF),
       title: Text(_tr('نتائج الفحص الحالية','Résultats actuels','Current scan results'),
           style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       children: [
@@ -2079,7 +2098,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             _tr('لا توجد عملات تطابق البحث والفلاتر.','Aucune paire ne correspond à la recherche et aux filtres.','No coins match the search and filters.'),
             style: TextStyle(color: secondaryText)))
         else
-          ...filteredReportCoins.take(50).map((coin) => panel(Column(
+          ...filteredReportCoins.take(50).map((coin) => _reportPanel(Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(coin.symbol, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
@@ -2099,13 +2118,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ))),
       ],
     )),
-    panel(Text(_tr('سجل الفحوصات السابقة','Historique des analyses','Previous scan history'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
+    _reportPanel(Text(_tr('سجل الفحوصات السابقة','Historique des analyses','Previous scan history'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold))),
     if (filteredReportHistory.isEmpty)
       Padding(padding: const EdgeInsets.all(12), child: Text(_tr('لا توجد فحوصات محفوظة ضمن هذه الفلاتر.','Aucune analyse enregistrée avec ces filtres.','No saved scans match these filters.'), style: TextStyle(color: secondaryText)))
     else
       ...filteredReportHistory.map((record) {
         final savedCoins = (record['coins'] as List<dynamic>? ?? <dynamic>[]);
-        return panel(ExpansionTile(
+        return _reportPanel(ExpansionTile(
           tilePadding: EdgeInsets.zero,
           collapsedIconColor: neon,
           iconColor: neon,
@@ -2193,9 +2212,16 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final selectedTextColor = darkMode
         ? Colors.white
         : const Color(0xFF12351D);
-    final selectedIconColor = darkMode
-        ? const Color(0xFFE7FFEC)
-        : const Color(0xFF16713A);
+    final selectedIconColor = selectedTab == 4
+        ? (darkMode ? Colors.white : const Color(0xFF12466B))
+        : (darkMode ? const Color(0xFFE7FFEC) : const Color(0xFF16713A));
+    final selectedGradient = selectedTab == 4
+        ? (darkMode ? const [Color(0xFF247DB8), Color(0xFF15527E)] : const [Color(0xFFDDF0FF), Color(0xFFC4E3FF)])
+        : (darkMode ? const [Color(0xFF168B43), Color(0xFF07552B)] : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)]);
+    final selectedBorder = selectedTab == 4
+        ? (darkMode ? const Color(0xFF55B6FF) : const Color(0xFF80C8FF))
+        : (darkMode ? const Color(0xFF39C968) : const Color(0xFF9BCBA5));
+    final selectedGlow = selectedTab == 4 ? const Color(0xFF55B6FF) : (darkMode ? const Color(0xFF22C55E) : const Color(0xFF5A9B69));
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
@@ -2213,9 +2239,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                     ? LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: darkMode
-                            ? const [Color(0xFF168B43), Color(0xFF07552B)]
-                            : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)],
+                        colors: selectedGradient,
                       )
                     : null,
                 color: selected
@@ -2226,18 +2250,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 borderRadius: BorderRadius.circular(28),
                 border: selected
                     ? Border.all(
-                        color: darkMode
-                            ? const Color(0xFF39C968)
-                            : const Color(0xFF9BCBA5),
+                        color: selectedBorder,
                         width: 1.1,
                       )
                     : null,
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: darkMode
-                              ? const Color(0xFF22C55E).withOpacity(.18)
-                              : const Color(0xFF5A9B69).withOpacity(.10),
+                          color: selectedGlow.withOpacity(darkMode ? .18 : .10),
                           blurRadius: darkMode ? 14 : 9,
                           spreadRadius: 0,
                           offset: const Offset(0, 2),
@@ -2331,21 +2351,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                   decoration: BoxDecoration(
                     // Fully opaque surface keeps the same floating navigation design without showing content through it.
-                    color: darkMode
-                        ? const Color(0xFF001A0B)
-                        : const Color(0xFFF4FAF5),
+                    color: selectedTab == 4
+                        ? (darkMode ? const Color(0xFF071D2D) : const Color(0xFFF4FAFF))
+                        : (darkMode ? const Color(0xFF001A0B) : const Color(0xFFF4FAF5)),
                     borderRadius: BorderRadius.circular(34),
                     border: Border.all(
-                      color: darkMode
-                          ? const Color(0xFF238D45).withOpacity(.78)
-                          : const Color(0xFF79A989).withOpacity(.82),
+                      color: selectedTab == 4
+                          ? const Color(0xFF55B6FF).withOpacity(darkMode ? .82 : .72)
+                          : (darkMode ? const Color(0xFF238D45).withOpacity(.78) : const Color(0xFF79A989).withOpacity(.82)),
                       width: 1.15,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: darkMode
-                            ? const Color(0xFF20D653).withOpacity(.08)
-                            : const Color(0xFF397A4B).withOpacity(.06),
+                        color: (selectedTab == 4 ? const Color(0xFF55B6FF) : const Color(0xFF20D653)).withOpacity(darkMode ? .08 : .06),
                         blurRadius: 12,
                         offset: const Offset(0, 3),
                       ),
