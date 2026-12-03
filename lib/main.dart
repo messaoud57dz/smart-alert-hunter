@@ -875,47 +875,32 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
         final batch = coins.sublist(i, end);
 
-        final results =
-            await Future.wait<CoinAnalysisResult>(
+        // Update the UI as each symbol finishes, not only when the slowest
+        // symbol in the batch finishes. This keeps progress responsive.
+        await Future.wait<void>(
           batch.map((coin) async {
             final zones = await Future.wait<ObZone?>([
               analysisMode == '4h' ? Future.value(null) : analyzeCoin(coin, '1d'),
               analysisMode == '1d' ? Future.value(null) : analyzeCoin(coin, '4h'),
             ]);
 
-            return CoinAnalysisResult(
-              coin.symbol,
-              zones[0],
-              zones[1],
-            );
+            if (!mounted || _stopRequested) return;
+
+            setState(() {
+              obZones1D[coin.symbol] = zones[0];
+              obZones4H[coin.symbol] = zones[1];
+              analyzedSymbols.add(coin.symbol);
+
+              final valid1D = obZones1D.values.where(isValidZone).length;
+              final valid4H = obZones4H.values.where(isValidZone).length;
+              final validCoins = displayedCoins.length;
+
+              status = _tr('تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | العملات الصالحة: $validCoins','${analyzedSymbols.length} sur ${coins.length} paires analysées | ICT OB 1D : $valid1D | ICT OB 4H : $valid4H | Paires valides : $validCoins','Analyzed ${analyzedSymbols.length} of ${coins.length} pairs | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | Valid pairs: $validCoins');
+            });
           }),
         );
 
         if (!mounted || _stopRequested) break;
-
-        setState(() {
-          for (final result in results) {
-            obZones1D[result.symbol] =
-                result.dailyZone;
-
-            obZones4H[result.symbol] =
-                result.fourHourZone;
-
-            analyzedSymbols.add(result.symbol);
-          }
-
-          final valid1D = obZones1D.values
-              .where(isValidZone)
-              .length;
-
-          final valid4H = obZones4H.values
-              .where(isValidZone)
-              .length;
-
-          final validCoins = displayedCoins.length;
-
-          status = _tr('تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | العملات الصالحة: $validCoins','${analyzedSymbols.length} sur ${coins.length} paires analysées | ICT OB 1D : $valid1D | ICT OB 4H : $valid4H | Paires valides : $validCoins','Analyzed ${analyzedSymbols.length} of ${coins.length} pairs | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | Valid pairs: $validCoins');
-        });
       }
     } catch (e) {
       if (!mounted) return;
