@@ -1756,12 +1756,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       IconButton(
         tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
         onPressed: () => _toggleCoinAlert(c.symbol),
-        icon: Icon(enabledAlertSymbols.contains(c.symbol) ? Icons.notifications_active : Icons.notifications_none, color: enabledAlertSymbols.contains(c.symbol) ? neon : secondaryText),
+        icon: Icon(enabledAlertSymbols.contains(c.symbol) ? Icons.notifications_active : Icons.notifications_none, color: enabledAlertSymbols.contains(c.symbol) ? const Color(0xFFC94F62) : secondaryText),
       ),
       const SizedBox(width: 8),
       Expanded(child: Text(_tr('${c.symbol} قريب من منطقة OB بنسبة ${ (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} est proche d’une zone OB de ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} is near an OB zone by ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%'), style: TextStyle(color: primaryText))),
       Text('${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%',
-          style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 11)),
+          style: const TextStyle(color: Color(0xFFC94F62), fontWeight: FontWeight.bold, fontSize: 11)),
     ]))),
     _alertsPanel(Text(_tr('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.','La surveillance cloud fonctionne après activation et configuration de Firebase et GitHub Actions.','Cloud monitoring works when enabled and Firebase and GitHub Actions are configured.'), style: const TextStyle(color: Colors.amber))),
   ]);
