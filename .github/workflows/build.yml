@@ -9,6 +9,7 @@ on:
       - feature/firebase-background-alerts
       - feature/reports-history-search-export
       - fix/scan-performance
+      - ui/reports-blue-theme
 permissions:
   contents: read
 
