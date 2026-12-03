@@ -2175,36 +2175,62 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     }
   }
 
+  Widget _settingsPanel(Widget child) => Container(
+    margin: const EdgeInsets.symmetric(vertical: 5),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: darkMode
+            ? const [Color(0xFF24152F), Color(0xFF171020)]
+            : const [Color(0xFFFFFAFF), Color(0xFFF3E8FF)],
+      ),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(
+        color: const Color(0xFFD28BFF).withOpacity(darkMode ? .62 : .48),
+        width: 1.1,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFFD28BFF).withOpacity(darkMode ? .10 : .07),
+          blurRadius: 12,
+          offset: const Offset(0, 3),
+        ),
+      ],
+    ),
+    child: child,
+  );
+
   Widget settingsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
     _pageHeader(Icons.tune, _tr('التخصيص والإعدادات','Personnalisation','Preferences & Settings'), _tr('خصص اللغة والمظهر وتجربة استخدام التطبيق','Personnalisez la langue et l’apparence','Personalize language, appearance and app experience'), accent: const Color(0xFFD28BFF)),
-    panel(ListTile(
+    _settingsPanel(ListTile(
       onTap: _chooseLanguage,
-      leading: const Icon(Icons.language, color: neon),
+      leading: const Icon(Icons.language, color: const Color(0xFFD28BFF)),
       title: Text(_tr('لغة التطبيق','Langue de l’application','App language'), style: TextStyle(color: primaryText)),
       subtitle: Text(appLanguage == 'ar' ? 'العربية' : appLanguage == 'fr' ? 'Français' : 'English', style: TextStyle(color: secondaryText)),
       trailing: Icon(Icons.chevron_right, color: secondaryText),
     )),
-    panel(ListTile(
+    _settingsPanel(ListTile(
       onTap: _chooseAppearanceMode,
-      leading: Icon(appearanceMode == 'system' ? Icons.brightness_auto : darkMode ? Icons.dark_mode : Icons.light_mode, color: neon),
+      leading: Icon(appearanceMode == 'system' ? Icons.brightness_auto : darkMode ? Icons.dark_mode : Icons.light_mode, color: const Color(0xFFD28BFF)),
       title: Text(_tr('مظهر التطبيق','Apparence','App appearance'), style: TextStyle(color: primaryText)),
       subtitle: Text(appearanceMode == 'system' ? _tr('تلقائي حسب إعداد الهاتف','Automatique selon le téléphone','Automatic — follows phone') : appearanceMode == 'dark' ? _tr('الوضع الداكن','Mode sombre','Dark mode') : _tr('الوضع الفاتح','Mode clair','Light mode'), style: TextStyle(color: secondaryText)),
       trailing: Icon(Icons.chevron_right, color: secondaryText),
     )),
-    panel(ListTile(
-      leading: const Icon(Icons.notifications_active_outlined, color: neon),
+    _settingsPanel(ListTile(
+      leading: const Icon(Icons.notifications_active_outlined, color: const Color(0xFFD28BFF)),
       title: Text(_tr('اختبار الإشعارات','Tester les notifications','Test notifications'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       subtitle: Text(_tr('أرسل إشعاراً تجريبياً للتحقق من ظهوره على الهاتف','Envoyez une notification de test pour vérifier son affichage','Send a test notification to check that it appears on this phone'), style: TextStyle(color: secondaryText)),
-      trailing: Icon(Icons.send_rounded, color: conditionAccent),
+      trailing: Icon(Icons.send_rounded, color: const Color(0xFFD28BFF)),
       onTap: _sendTestNotification,
     )),
-    panel(ListTile(
-      leading: const Icon(Icons.sync, color: neon),
+    _settingsPanel(ListTile(
+      leading: const Icon(Icons.sync, color: const Color(0xFFD28BFF)),
       title: Text(_tr('مصدر بيانات السوق','Source des données du marché','Market data source'), style: TextStyle(color: primaryText)),
       subtitle: Text('Binance Spot API', style: TextStyle(color: secondaryText)),
     )),
-    panel(ListTile(
-      leading: const Icon(Icons.info_outline, color: neon),
+    _settingsPanel(ListTile(
+      leading: const Icon(Icons.info_outline, color: const Color(0xFFD28BFF)),
       title: Text('Smart Alert Hunter V2', style: TextStyle(color: primaryText)),
       subtitle: Text(_tr('نسخة تجريبية — لا تنفذ صفقات ولا تضمن الأرباح','Version expérimentale — n’exécute pas de transactions et ne garantit aucun profit','Experimental version — does not execute trades or guarantee profits'), style: TextStyle(color: secondaryText)),
     )),
@@ -2223,16 +2249,26 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final selectedTextColor = darkMode
         ? Colors.white
         : const Color(0xFF12351D);
-    final selectedIconColor = selectedTab == 4
-        ? (darkMode ? Colors.white : const Color(0xFF12466B))
-        : (darkMode ? const Color(0xFFE7FFEC) : const Color(0xFF16713A));
-    final selectedGradient = selectedTab == 4
-        ? (darkMode ? const [Color(0xFF247DB8), Color(0xFF15527E)] : const [Color(0xFFDDF0FF), Color(0xFFC4E3FF)])
-        : (darkMode ? const [Color(0xFF168B43), Color(0xFF07552B)] : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)]);
-    final selectedBorder = selectedTab == 4
-        ? (darkMode ? const Color(0xFF55B6FF) : const Color(0xFF80C8FF))
-        : (darkMode ? const Color(0xFF39C968) : const Color(0xFF9BCBA5));
-    final selectedGlow = selectedTab == 4 ? const Color(0xFF55B6FF) : (darkMode ? const Color(0xFF22C55E) : const Color(0xFF5A9B69));
+    final selectedIconColor = selectedTab == 5
+        ? (darkMode ? Colors.white : const Color(0xFF63358A))
+        : selectedTab == 4
+            ? (darkMode ? Colors.white : const Color(0xFF12466B))
+            : (darkMode ? const Color(0xFFE7FFEC) : const Color(0xFF16713A));
+    final selectedGradient = selectedTab == 5
+        ? (darkMode ? const [Color(0xFF7544A0), Color(0xFF48266B)] : const [Color(0xFFF0DFFF), Color(0xFFE2C8FF)])
+        : selectedTab == 4
+            ? (darkMode ? const [Color(0xFF247DB8), Color(0xFF15527E)] : const [Color(0xFFDDF0FF), Color(0xFFC4E3FF)])
+            : (darkMode ? const [Color(0xFF168B43), Color(0xFF07552B)] : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)]);
+    final selectedBorder = selectedTab == 5
+        ? (darkMode ? const Color(0xFFD28BFF) : const Color(0xFFC58BEE))
+        : selectedTab == 4
+            ? (darkMode ? const Color(0xFF55B6FF) : const Color(0xFF80C8FF))
+            : (darkMode ? const Color(0xFF39C968) : const Color(0xFF9BCBA5));
+    final selectedGlow = selectedTab == 5
+        ? const Color(0xFFD28BFF)
+        : selectedTab == 4
+            ? const Color(0xFF55B6FF)
+            : (darkMode ? const Color(0xFF22C55E) : const Color(0xFF5A9B69));
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
@@ -2362,19 +2398,27 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                   decoration: BoxDecoration(
                     // Fully opaque surface keeps the same floating navigation design without showing content through it.
-                    color: selectedTab == 4
-                        ? (darkMode ? const Color(0xFF071D2D) : const Color(0xFFF4FAFF))
-                        : (darkMode ? const Color(0xFF001A0B) : const Color(0xFFF4FAF5)),
+                    color: selectedTab == 5
+                        ? (darkMode ? const Color(0xFF1B1025) : const Color(0xFFFBF6FF))
+                        : selectedTab == 4
+                            ? (darkMode ? const Color(0xFF071D2D) : const Color(0xFFF4FAFF))
+                            : (darkMode ? const Color(0xFF001A0B) : const Color(0xFFF4FAF5)),
                     borderRadius: BorderRadius.circular(34),
                     border: Border.all(
-                      color: selectedTab == 4
-                          ? const Color(0xFF55B6FF).withOpacity(darkMode ? .82 : .72)
-                          : (darkMode ? const Color(0xFF238D45).withOpacity(.78) : const Color(0xFF79A989).withOpacity(.82)),
+                      color: selectedTab == 5
+                          ? const Color(0xFFD28BFF).withOpacity(darkMode ? .82 : .72)
+                          : selectedTab == 4
+                              ? const Color(0xFF55B6FF).withOpacity(darkMode ? .82 : .72)
+                              : (darkMode ? const Color(0xFF238D45).withOpacity(.78) : const Color(0xFF79A989).withOpacity(.82)),
                       width: 1.15,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (selectedTab == 4 ? const Color(0xFF55B6FF) : const Color(0xFF20D653)).withOpacity(darkMode ? .08 : .06),
+                        color: (selectedTab == 5
+                            ? const Color(0xFFD28BFF)
+                            : selectedTab == 4
+                                ? const Color(0xFF55B6FF)
+                                : const Color(0xFF20D653)).withOpacity(darkMode ? .08 : .06),
                         blurRadius: 12,
                         offset: const Offset(0, 3),
                       ),
