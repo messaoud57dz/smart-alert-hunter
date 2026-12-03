@@ -1385,9 +1385,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: darkMode
-              ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)]
-              : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!],
+          colors: selectedTab == 3
+              ? (darkMode
+                  ? [const Color(0xFF3A1720), const Color(0xFF281018), const Color(0xFF170B10)]
+                  : [const Color(0xFFFFE7EA), const Color(0xFFFFF7F8), const Color(0xFFF7DDE2)])
+              : darkMode
+                  ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)]
+                  : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!],
         ),
         border: Border.all(color: accent.withOpacity(darkMode ? .72 : .58), width: 1.15),
         boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .10 : .06), blurRadius: 12, offset: const Offset(0, 3))],
@@ -1706,7 +1710,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   Widget alertsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
     _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFFC94F62)),
     _alertsPanel(ListTile(
-      leading: const Icon(Icons.history, color: const Color(0xFFC94F62)),
+      leading: Container(
+        width: 40, height: 40,
+        decoration: BoxDecoration(
+          color: const Color(0xFFC94F62).withOpacity(darkMode ? .18 : .12),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Icon(Icons.history, color: Color(0xFFC94F62)),
+      ),
       title: Text(_tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
         style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       subtitle: Text(_tr('عرض الإشعارات مع تاريخ ووقت وصولها', 'Voir les notifications et leur date de réception', 'View notifications with their received date and time'),
@@ -1753,10 +1764,18 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     else if (alertCoins.isEmpty)
       _alertsPanel(Text(_tr('لا توجد عملات تطابق البحث ضمن نطاق التنبيه الحالي.','Aucune paire ne correspond à la recherche dans la plage d’alerte actuelle.','No coins match this search within the current alert range.'), style: TextStyle(color: secondaryText)))
     else ...alertCoins.map((c) => _alertsPanel(Row(children: [
-      IconButton(
-        tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
-        onPressed: () => _toggleCoinAlert(c.symbol),
-        icon: Icon(enabledAlertSymbols.contains(c.symbol) ? Icons.notifications_active : Icons.notifications_none, color: enabledAlertSymbols.contains(c.symbol) ? const Color(0xFFC94F62) : secondaryText),
+      Container(
+        decoration: BoxDecoration(
+          color: enabledAlertSymbols.contains(c.symbol)
+              ? const Color(0xFFC94F62).withOpacity(darkMode ? .20 : .12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: IconButton(
+          tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
+          onPressed: () => _toggleCoinAlert(c.symbol),
+          icon: Icon(enabledAlertSymbols.contains(c.symbol) ? Icons.notifications_active : Icons.notifications_none, color: enabledAlertSymbols.contains(c.symbol) ? const Color(0xFFC94F62) : secondaryText),
+        ),
       ),
       const SizedBox(width: 8),
       Expanded(child: Text(_tr('${c.symbol} قريب من منطقة OB بنسبة ${ (nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} est proche d’une zone OB de ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%','${c.symbol} is near an OB zone by ${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%'), style: TextStyle(color: primaryText))),
