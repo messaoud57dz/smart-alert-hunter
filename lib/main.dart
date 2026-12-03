@@ -133,6 +133,26 @@ class CoinAnalysisResult {
   );
 }
 
+// Prefer Binance's public market-data mirror, with the main API as fallback.
+  Future<http.Response> _binanceGet(
+    String path, [
+    Map<String, String>? queryParameters,
+  ]) async {
+    Object? lastError;
+    for (final host in const ['data-api.binance.vision', 'api.binance.com']) {
+      try {
+        final response = await http.get(
+          Uri.https(host, path, queryParameters),
+        ).timeout(const Duration(seconds: 15));
+        if (response.statusCode == 200) return response;
+        lastError = Exception('Binance $host response: ${response.statusCode}');
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw Exception('Binance endpoints unavailable: $lastError');
+  }
+
 class ScannerPage extends StatefulWidget {
   const ScannerPage({super.key});
 
@@ -679,11 +699,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     setState(() { loading = true; status = _tr('جارٍ الاتصال بـ Binance...','Connexion à Binance...','Connecting to Binance...'); });
 
     try {
-      final response = await http.get(
-        Uri.parse(
-          'https://api.binance.com/api/v3/ticker/24hr',
-        ),
-      ).timeout(const Duration(seconds: 20));
+      final response = await _binanceGet('/api/v3/ticker/24hr');
 
       if (response.statusCode != 200) {
         throw Exception(
@@ -794,18 +810,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     String interval,
   ) async {
     try {
-      final uri = Uri.https(
-        'api.binance.com',
+      final response = await _binanceGet(
         '/api/v3/klines',
         {
           'symbol': coin.symbol,
           'interval': interval,
           'limit': '$candleLimit',
         },
-      );
-
-      final response = await http.get(uri).timeout(
-        const Duration(seconds: 20),
       );
 
       if (response.statusCode != 200) {
@@ -852,7 +863,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     });
 
     try {
-      const batchSize = 3;
+      // Six symbols per batch = up to 12 parallel timeframe requests.
+      // This improves throughput while keeping Binance request bursts bounded.
+      const batchSize = 6;
 
       for (int i = 0; i < coins.length; i += batchSize) {
         if (_stopRequested) break;
