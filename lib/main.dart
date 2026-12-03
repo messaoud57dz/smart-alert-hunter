@@ -995,6 +995,26 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     child: child,
   );
 
+
+  // Coral theme used only by the Alerts Center.
+  Widget _alertsPanel(Widget child) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: darkMode
+            ? const [Color(0xFF351820), Color(0xFF1C1015)]
+            : const [Color(0xFFFFF0F1), Color(0xFFF7E3E6)],
+      ),
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: const Color(0xFFC94F62).withOpacity(darkMode ? .34 : .38), width: 1),
+      boxShadow: [BoxShadow(color: const Color(0xFFC94F62).withOpacity(darkMode ? .09 : .05), blurRadius: 12, offset: const Offset(0, 4))],
+    ),
+    child: child,
+  );
+
   // Blue report-page frame theme; trading result colors remain independent.
   Widget _reportPanel(Widget child) => Container(
     margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -1684,9 +1704,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   );
 
   Widget alertsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
-    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFF35C978)),
-    panel(ListTile(
-      leading: const Icon(Icons.history, color: neon),
+    _pageHeader(Icons.notifications_active, _tr('مركز التنبيهات','Centre des alertes','Alert Center'), _tr('إدارة التنبيهات ومراقبة اقتراب العملات من مناطق OB','Gérez les alertes et surveillez les zones OB','Manage alerts and monitor coins approaching OB zones'), accent: const Color(0xFFC94F62)),
+    _alertsPanel(ListTile(
+      leading: const Icon(Icons.history, color: const Color(0xFFC94F62)),
       title: Text(_tr('سجل الإشعارات', 'Historique des notifications', 'Notification history'),
         style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       subtitle: Text(_tr('عرض الإشعارات مع تاريخ ووقت وصولها', 'Voir les notifications et leur date de réception', 'View notifications with their received date and time'),
@@ -1697,11 +1717,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _navigateToTab(6);
       },
     )),
-    panel(SwitchListTile(
+    _alertsPanel(SwitchListTile(
       value: continuousObMonitoringEnabled,
       onChanged: _setContinuousObMonitoring,
-      activeColor: neon,
-      secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? neon : secondaryText),
+      activeColor: const Color(0xFFC94F62),
+      secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? const Color(0xFFC94F62) : secondaryText),
       title: Text(_tr('البحث المستمر عن مناطق OB الجديدة','Recherche continue des nouvelles zones OB','Continuous search for new OB zones'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
       subtitle: Text(continuousObMonitoringEnabled ? _tr('المراقبة السحابية مفعّلة — يتم الفحص دورياً عند اكتمال إعداد Firebase','Surveillance cloud activée — vérification périodique après configuration Firebase','Cloud monitoring enabled — periodic checks run after Firebase setup') : _tr('متوقف — فعّله لتشغيل المراقبة السحابية','Désactivé — activez pour lancer la surveillance cloud','Off — enable cloud monitoring'), style: TextStyle(color: secondaryText)),
     )),
@@ -1710,29 +1730,29 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       decoration: InputDecoration(
         hintText: _tr('ابحث عن عملة في التنبيهات','Rechercher une paire dans les alertes','Search alerts by coin'),
         hintStyle: TextStyle(color: secondaryText, fontSize: 12),
-        prefixIcon: Icon(Icons.search, color: conditionAccent),
+        prefixIcon: Icon(Icons.search, color: const Color(0xFFC94F62)),
         filled: true,
-        fillColor: darkMode ? const Color(0xFF0A263A) : const Color(0xFFEAF5FF),
+        fillColor: darkMode ? const Color(0xFF2B1720) : const Color(0xFFFFF0F1),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: const Color(0xFF55B6FF).withOpacity(darkMode ? .65 : .75)),
+          borderSide: BorderSide(color: const Color(0xFFC94F62).withOpacity(darkMode ? .65 : .75)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF55B6FF), width: 1.5),
+          borderSide: const BorderSide(color: Color(0xFFC94F62), width: 1.5),
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF55B6FF)),
+          borderSide: const BorderSide(color: Color(0xFFC94F62)),
         ),
       ),
       onChanged: (value) => setState(() => alertSearch = value),
     ),
     if (!hasAnalysisRun || displayedCoins.isEmpty)
-      panel(Text(_tr('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.','Aucune alerte pour le moment. Lancez d’abord une nouvelle analyse.','No alerts yet. Run a new scan first.'), style: TextStyle(color: secondaryText)))
+      _alertsPanel(Text(_tr('لا توجد تنبيهات حالياً. نفّذ فحصاً جديداً أولاً.','Aucune alerte pour le moment. Lancez d’abord une nouvelle analyse.','No alerts yet. Run a new scan first.'), style: TextStyle(color: secondaryText)))
     else if (alertCoins.isEmpty)
-      panel(Text(_tr('لا توجد عملات تطابق البحث ضمن نطاق التنبيه الحالي.','Aucune paire ne correspond à la recherche dans la plage d’alerte actuelle.','No coins match this search within the current alert range.'), style: TextStyle(color: secondaryText)))
-    else ...alertCoins.map((c) => panel(Row(children: [
+      _alertsPanel(Text(_tr('لا توجد عملات تطابق البحث ضمن نطاق التنبيه الحالي.','Aucune paire ne correspond à la recherche dans la plage d’alerte actuelle.','No coins match this search within the current alert range.'), style: TextStyle(color: secondaryText)))
+    else ...alertCoins.map((c) => _alertsPanel(Row(children: [
       IconButton(
         tooltip: enabledAlertSymbols.contains(c.symbol) ? _tr('إيقاف تنبيه هذه العملة','Désactiver l’alerte','Disable this coin alert') : _tr('تفعيل تنبيه هذه العملة','Activer l’alerte','Enable this coin alert'),
         onPressed: () => _toggleCoinAlert(c.symbol),
@@ -1743,7 +1763,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       Text('${(nearestValidDistance(c.symbol) ?? 0).toStringAsFixed(2)}%',
           style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 11)),
     ]))),
-    panel(Text(_tr('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.','La surveillance cloud fonctionne après activation et configuration de Firebase et GitHub Actions.','Cloud monitoring works when enabled and Firebase and GitHub Actions are configured.'), style: const TextStyle(color: Colors.amber))),
+    _alertsPanel(Text(_tr('تعمل المراقبة السحابية عند تفعيلها وإعداد Firebase وGitHub Actions.','La surveillance cloud fonctionne après activation et configuration de Firebase et GitHub Actions.','Cloud monitoring works when enabled and Firebase and GitHub Actions are configured.'), style: const TextStyle(color: Colors.amber))),
   ]);
 
   List<Coin> get filteredReportCoins {
@@ -2360,7 +2380,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     switch (selectedTab) {
       case 1: return const Color(0xFFB58CFF);
       case 2: return const Color(0xFFFFB547);
-      case 3: return const Color(0xFF27B6A5);
+      case 3: return const Color(0xFFC94F62);
       case 4: return const Color(0xFF55B6FF);
       case 5: return const Color(0xFFD28BFF);
       case 6: return const Color(0xFF42C7D8);
