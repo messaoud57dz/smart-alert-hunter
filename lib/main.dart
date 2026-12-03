@@ -1978,8 +1978,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         hintStyle: TextStyle(color: secondaryText),
         prefixIcon: const Icon(Icons.search, color: Color(0xFF55B6FF)),
         filled: true,
-        fillColor: darkMode ? const Color(0xFF042511) : const Color(0xFFE7F3E9),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+        fillColor: darkMode ? const Color(0xFF0A263A) : const Color(0xFFEAF5FF),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: const Color(0xFF55B6FF).withOpacity(darkMode ? .7 : .8)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF55B6FF), width: 1.5),
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF55B6FF)),
+        ),
       ),
       onChanged: (value) => setState(() => reportSearch = value),
     ),
@@ -2010,7 +2021,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     ]),
     _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(Icons.compare_arrows_rounded, color: conditionAccent),
+        Icon(Icons.compare_arrows_rounded, color: const Color(0xFF55B6FF)),
         const SizedBox(width: 8),
         Text(_tr('التغير منذ الفحص السابق','Évolution depuis le scan précédent','Changes since previous scan'),
             style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
@@ -2031,7 +2042,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
     _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(Icons.donut_small, color: neon, size: 19),
+        Icon(Icons.donut_small, color: const Color(0xFF55B6FF), size: 19),
         const SizedBox(width: 8),
         Text(_tr('توزيع الفرص حسب الفريم','Répartition par unité','Opportunity breakdown'),
             style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
@@ -2092,7 +2103,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         onPressed: filteredReportCoins.isEmpty ? null : _copyReportCsv,
         icon: const Icon(Icons.file_download),
         label: Text(_tr('نسخ CSV','Copier CSV','Copy CSV')),
-        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF55B6FF), foregroundColor: const Color(0xFF062033)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFF55B6FF),
+          foregroundColor: const Color(0xFF062033),
+          disabledBackgroundColor: darkMode ? const Color(0xFF17364B) : const Color(0xFFD5E9F8),
+          disabledForegroundColor: darkMode ? const Color(0xFF8FB8D4) : const Color(0xFF66869D),
+        ),
       )),
     ]),
     _reportPanel(ExpansionTile(
