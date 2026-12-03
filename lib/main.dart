@@ -133,6 +133,15 @@ class CoinAnalysisResult {
   );
 }
 
+class ScannerPage extends StatefulWidget {
+  const ScannerPage({super.key});
+
+  @override
+  State<ScannerPage> createState() => _ScannerPageState();
+}
+
+class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
+
 // Prefer Binance's public market-data mirror, with the main API as fallback.
   Future<http.Response> _binanceGet(
     String path, [
@@ -152,15 +161,6 @@ class CoinAnalysisResult {
     }
     throw Exception('Binance endpoints unavailable: $lastError');
   }
-
-class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key});
-
-  @override
-  State<ScannerPage> createState() => _ScannerPageState();
-}
-
-class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   String appLanguage = 'ar';
   bool darkMode = true;
