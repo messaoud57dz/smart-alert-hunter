@@ -60,22 +60,41 @@ jobs:
         run: |
           sed -i '/<manifest /a\    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' android/app/src/main/AndroidManifest.xml
 
-      - name: Install colored notification icon
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Generate Android launcher icon
+        run: dart run flutter_launcher_icons
+
+      - name: Generate notification icons from the original bull image
         run: |
+          python3 -m pip install --user Pillow
           mkdir -p android/app/src/main/res/drawable-nodpi
-          base64 --decode assets/images/ic_notification.png.b64 > android/app/src/main/res/drawable-nodpi/ic_notification.png
+          cp assets/images/app_icon_original_circular_no_crop.png android/app/src/main/res/drawable-nodpi/notification_large_icon.png
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          source = Image.open('assets/images/app_icon_original_circular_no_crop.png').convert('RGBA')
+          pixels = source.load()
+          for y in range(source.height):
+              for x in range(source.width):
+                  r, g, b, a = pixels[x, y]
+                  # Convert the same bull artwork to Android's required white,
+                  # transparent status-bar glyph; preserve its shape, not its colors.
+                  brightness = max(r, g, b)
+                  alpha = 255 if a > 0 and brightness >= 38 else 0
+                  pixels[x, y] = (255, 255, 255, alpha)
+          source.save('android/app/src/main/res/drawable-nodpi/ic_notification.png')
+          PY
           python3 - <<'PY'
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          tag = '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />\n'
+          tag = '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />\\n'
           if 'com.google.firebase.messaging.default_notification_icon' not in s:
               s = s.replace('</application>', tag + '    </application>')
           p.write_text(s)
           PY
-
-      - name: Install dependencies
-        run: flutter pub get
 
       - name: Build release APK
         run: flutter build apk --release
