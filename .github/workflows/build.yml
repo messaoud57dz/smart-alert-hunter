@@ -69,7 +69,8 @@ jobs:
       - name: Generate notification icons from the original bull image
         run: |
           python3 -m pip install --user Pillow
-          mkdir -p android/app/src/main/res/drawable-nodpi
+          mkdir -p android/app/src/main/res/drawable android/app/src/main/res/drawable-nodpi
+          cp assets/images/app_icon_original_circular_no_crop.png android/app/src/main/res/drawable/notification_large_icon.png
           cp assets/images/app_icon_original_circular_no_crop.png android/app/src/main/res/drawable-nodpi/notification_large_icon.png
           python3 - <<'PY'
           from PIL import Image
@@ -84,6 +85,7 @@ jobs:
                   brightness = max(r, g, b)
                   alpha = 255 if a > 0 and brightness >= 38 else 0
                   pixels[x, y] = (255, 255, 255, alpha)
+          source.save('android/app/src/main/res/drawable/ic_notification.png')
           source.save('android/app/src/main/res/drawable-nodpi/ic_notification.png')
           PY
           python3 - <<'PY'
