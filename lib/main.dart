@@ -1519,11 +1519,17 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         const SizedBox(height: 9),
         ClipRRect(
           borderRadius: BorderRadius.circular(20),
-          child: LinearProgressIndicator(
-            value: analysisProgress,
-            minHeight: 10,
-            color: conditionAccent,
-            backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.0, end: analysisProgress),
+            duration: const Duration(milliseconds: 450),
+            curve: Curves.easeInOut,
+            builder: (context, animatedProgress, child) =>
+                LinearProgressIndicator(
+              value: animatedProgress,
+              minHeight: 10,
+              color: conditionAccent,
+              backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
+            ),
           ),
         ),
         const SizedBox(height: 6),
