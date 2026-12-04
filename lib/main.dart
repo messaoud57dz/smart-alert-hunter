@@ -218,10 +218,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final tint = _pageAccentForTab();
     return Color.lerp(base, tint, darkMode ? .105 : .075)!;
   }
-  Color get primaryText => appLanguage == 'ar'
-      ? (darkMode ? Colors.white : const Color(0xFF12351D))
-      : (darkMode ? const Color(0xFF8BE0A8) : const Color(0xFF168344));
-  Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
+  // Text hierarchy is consistent across Arabic, French and English.
+  // Light mode uses black/charcoal; dark mode uses white/light grey.
+  Color get primaryText => darkMode ? const Color(0xFFFFFFFF) : const Color(0xFF171717);
+  Color get secondaryText => darkMode ? const Color(0xFFC4C4C4) : const Color(0xFF505050);
 
   @override
   void initState() {
