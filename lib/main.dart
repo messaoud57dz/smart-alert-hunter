@@ -2330,26 +2330,34 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final selectedTextColor = darkMode
         ? Colors.white
         : const Color(0xFF12351D);
-    final selectedIconColor = selectedTab == 5
-        ? (darkMode ? Colors.white : const Color(0xFF63358A))
-        : selectedTab == 4
-            ? (darkMode ? Colors.white : const Color(0xFF12466B))
-            : (darkMode ? const Color(0xFFE7FFEC) : const Color(0xFF16713A));
-    final selectedGradient = selectedTab == 5
-        ? (darkMode ? const [Color(0xFF7544A0), Color(0xFF48266B)] : const [Color(0xFFF0DFFF), Color(0xFFE2C8FF)])
-        : selectedTab == 4
-            ? (darkMode ? const [Color(0xFF247DB8), Color(0xFF15527E)] : const [Color(0xFFDDF0FF), Color(0xFFC4E3FF)])
-            : (darkMode ? const [Color(0xFF168B43), Color(0xFF07552B)] : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)]);
-    final selectedBorder = selectedTab == 5
-        ? (darkMode ? const Color(0xFFD28BFF) : const Color(0xFFC58BEE))
-        : selectedTab == 4
-            ? (darkMode ? const Color(0xFF55B6FF) : const Color(0xFF80C8FF))
-            : (darkMode ? const Color(0xFF39C968) : const Color(0xFF9BCBA5));
-    final selectedGlow = selectedTab == 5
-        ? const Color(0xFFD28BFF)
-        : selectedTab == 4
-            ? const Color(0xFF55B6FF)
-            : (darkMode ? const Color(0xFF22C55E) : const Color(0xFF5A9B69));
+    final selectedIconColor = selectedTab == 3 || selectedTab == 6
+        ? (darkMode ? const Color(0xFFFFDDE1) : const Color(0xFF9F3448))
+        : selectedTab == 5
+            ? (darkMode ? Colors.white : const Color(0xFF63358A))
+            : selectedTab == 4
+                ? (darkMode ? Colors.white : const Color(0xFF12466B))
+                : (darkMode ? const Color(0xFFE7FFEC) : const Color(0xFF16713A));
+    final selectedGradient = selectedTab == 3 || selectedTab == 6
+        ? (darkMode ? const [Color(0xFF8E3548), Color(0xFF57202E)] : const [Color(0xFFFFE0E4), Color(0xFFFFCBD2)])
+        : selectedTab == 5
+            ? (darkMode ? const [Color(0xFF7544A0), Color(0xFF48266B)] : const [Color(0xFFF0DFFF), Color(0xFFE2C8FF)])
+            : selectedTab == 4
+                ? (darkMode ? const [Color(0xFF247DB8), Color(0xFF15527E)] : const [Color(0xFFDDF0FF), Color(0xFFC4E3FF)])
+                : (darkMode ? const [Color(0xFF168B43), Color(0xFF07552B)] : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)]);
+    final selectedBorder = selectedTab == 3 || selectedTab == 6
+        ? (darkMode ? const Color(0xFFE47B8B) : const Color(0xFFD88996))
+        : selectedTab == 5
+            ? (darkMode ? const Color(0xFFD28BFF) : const Color(0xFFC58BEE))
+            : selectedTab == 4
+                ? (darkMode ? const Color(0xFF55B6FF) : const Color(0xFF80C8FF))
+                : (darkMode ? const Color(0xFF39C968) : const Color(0xFF9BCBA5));
+    final selectedGlow = selectedTab == 3 || selectedTab == 6
+        ? const Color(0xFFC94F62)
+        : selectedTab == 5
+            ? const Color(0xFFD28BFF)
+            : selectedTab == 4
+                ? const Color(0xFF55B6FF)
+                : (darkMode ? const Color(0xFF22C55E) : const Color(0xFF5A9B69));
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
@@ -2479,27 +2487,33 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                   decoration: BoxDecoration(
                     // Fully opaque surface keeps the same floating navigation design without showing content through it.
-                    color: selectedTab == 5
-                        ? (darkMode ? const Color(0xFF1B1025) : const Color(0xFFFBF6FF))
-                        : selectedTab == 4
-                            ? (darkMode ? const Color(0xFF071D2D) : const Color(0xFFF4FAFF))
-                            : (darkMode ? const Color(0xFF001A0B) : const Color(0xFFF4FAF5)),
+                    color: selectedTab == 3 || selectedTab == 6
+                        ? (darkMode ? const Color(0xFF2B1720) : const Color(0xFFFFF2F3))
+                        : selectedTab == 5
+                            ? (darkMode ? const Color(0xFF1B1025) : const Color(0xFFFBF6FF))
+                            : selectedTab == 4
+                                ? (darkMode ? const Color(0xFF071D2D) : const Color(0xFFF4FAFF))
+                                : (darkMode ? const Color(0xFF001A0B) : const Color(0xFFF4FAF5)),
                     borderRadius: BorderRadius.circular(34),
                     border: Border.all(
-                      color: selectedTab == 5
-                          ? const Color(0xFFD28BFF).withOpacity(darkMode ? .82 : .72)
-                          : selectedTab == 4
-                              ? const Color(0xFF55B6FF).withOpacity(darkMode ? .82 : .72)
-                              : (darkMode ? const Color(0xFF238D45).withOpacity(.78) : const Color(0xFF79A989).withOpacity(.82)),
+                      color: selectedTab == 3 || selectedTab == 6
+                          ? const Color(0xFFC94F62).withOpacity(darkMode ? .82 : .72)
+                          : selectedTab == 5
+                              ? const Color(0xFFD28BFF).withOpacity(darkMode ? .82 : .72)
+                              : selectedTab == 4
+                                  ? const Color(0xFF55B6FF).withOpacity(darkMode ? .82 : .72)
+                                  : (darkMode ? const Color(0xFF238D45).withOpacity(.78) : const Color(0xFF79A989).withOpacity(.82)),
                       width: 1.15,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (selectedTab == 5
-                            ? const Color(0xFFD28BFF)
-                            : selectedTab == 4
-                                ? const Color(0xFF55B6FF)
-                                : const Color(0xFF20D653)).withOpacity(darkMode ? .08 : .06),
+                        color: (selectedTab == 3 || selectedTab == 6
+                            ? const Color(0xFFC94F62)
+                            : selectedTab == 5
+                                ? const Color(0xFFD28BFF)
+                                : selectedTab == 4
+                                    ? const Color(0xFF55B6FF)
+                                    : const Color(0xFF20D653)).withOpacity(darkMode ? .08 : .06),
                         blurRadius: 12,
                         offset: const Offset(0, 3),
                       ),
