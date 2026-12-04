@@ -2736,5 +2736,5 @@ class _TradingBackdropPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TradingBackdropPainter oldDelegate) =>
-      oldDelegate.darkMode != darkMode;
+      oldDelegate.darkMode != darkMode || oldDelegate.accent != accent;
 }
