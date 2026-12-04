@@ -90,7 +90,7 @@ jobs:
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          tag = '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />\\n'
+          tag = '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />\n'
           if 'com.google.firebase.messaging.default_notification_icon' not in s:
               s = s.replace('</application>', tag + '    </application>')
           p.write_text(s)
