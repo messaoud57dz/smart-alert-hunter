@@ -70,12 +70,16 @@ jobs:
         run: |
           python3 -m pip install --user Pillow
           mkdir -p android/app/src/main/res/drawable android/app/src/main/res/drawable-nodpi
-          cp assets/images/app_icon_original_circular_no_crop.png android/app/src/main/res/drawable/notification_large_icon.png
-          cp assets/images/app_icon_original_circular_no_crop.png android/app/src/main/res/drawable-nodpi/notification_large_icon.png
           python3 - <<'PY'
           from PIL import Image
           from pathlib import Path
+
+          # The source artwork is distributed as WebP data despite its .png filename.
+          # Re-encode it explicitly as real PNG files before Android resource compilation.
           source = Image.open('assets/images/app_icon_original_circular_no_crop.png').convert('RGBA')
+          source.save('android/app/src/main/res/drawable/notification_large_icon.png', format='PNG')
+          source.save('android/app/src/main/res/drawable-nodpi/notification_large_icon.png', format='PNG')
+
           pixels = source.load()
           for y in range(source.height):
               for x in range(source.width):
