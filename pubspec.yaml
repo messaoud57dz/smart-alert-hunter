@@ -33,7 +33,7 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/images/app_icon_original_circular_no_crop.png"
+  image_path: "assets/images/app-original.webp"
   adaptive_icon_background: "#020C08"
-  adaptive_icon_foreground: "assets/images/app_icon_original_circular_no_crop.png"
+  adaptive_icon_foreground: "assets/images/app-original.webp"
   adaptive_icon_foreground_inset: 0
