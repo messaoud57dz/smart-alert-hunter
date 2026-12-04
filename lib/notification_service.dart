@@ -160,7 +160,7 @@ class PushNotificationService {
           importance: Importance.high,
           priority: Priority.high,
           icon: '@drawable/ic_notification',
-          largeIcon: const DrawableResourceAndroidBitmap('@drawable/ic_notification'),
+          largeIcon: const DrawableResourceAndroidBitmap('@drawable/notification_large_icon'),
           styleInformation: const BigTextStyleInformation(
             'USUALUSDT  |  ICT Bullish OB 1D  |  تم استلام الإشعار التجريبي بنجاح',
             contentTitle: 'تنبيه تداول',
@@ -203,7 +203,7 @@ class PushNotificationService {
           importance: Importance.high,
           priority: Priority.high,
           icon: '@drawable/ic_notification',
-          largeIcon: const DrawableResourceAndroidBitmap('@drawable/ic_notification'),
+          largeIcon: const DrawableResourceAndroidBitmap('@drawable/notification_large_icon'),
           styleInformation: BigTextStyleInformation(
             body ?? 'اقترب السعر من منطقة الطلب',
             contentTitle: title ?? 'تنبيه تداول',
