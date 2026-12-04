@@ -1467,6 +1467,36 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       _metric(obZones4H.values.where(isValidZone).length.toString(), 'OB 4H', Icons.analytics),
       _metric((obZones1D.values.where(isValidZone).length + obZones4H.values.where(isValidZone).length).toString(), _tr('إجمالي مناطق OB','Total des zones OB','Total OB zones'), Icons.check_circle),
     ]),
+    Container(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: darkMode ? const Color(0xFF092416) : const Color(0xFFF0F7F1),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: conditionAccent.withOpacity(darkMode ? .55 : .42)),
+      ),
+      child: SwitchListTile(
+        dense: true,
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        value: continuousObMonitoringEnabled,
+        onChanged: _setContinuousObMonitoring,
+        activeColor: conditionAccent,
+        secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? conditionAccent : secondaryText, size: 23),
+        title: Text(
+          _tr('مراقبة مناطق OB وإرسال إشعارات عند الاقتراب','Surveiller les zones OB et envoyer des notifications à proximité','Monitor OB zones and send proximity notifications'),
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 13),
+          maxLines: 2,
+        ),
+        subtitle: Text(
+          continuousObMonitoringEnabled
+              ? _tr('المراقبة السحابية مفعّلة','Surveillance cloud activée','Cloud monitoring is enabled')
+              : _tr('المراقبة متوقفة — فعّلها لاستقبال الإشعارات','Surveillance désactivée — activez-la pour recevoir des notifications','Monitoring is off — enable it to receive notifications'),
+          style: TextStyle(color: secondaryText, fontSize: 10.5),
+          maxLines: 2,
+        ),
+      ),
+    ),
     panel(Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1535,19 +1565,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         const SizedBox(width: 8),
         Text('${nearestValidDistance(c.symbol)?.toStringAsFixed(2) ?? '--'}%', style: const TextStyle(color: conditionAccent)),
       ])),
-    ])),
-    panel(Row(children: [
-      Icon(continuousObMonitoringEnabled ? Icons.cloud_done : Icons.cloud_off,
-          color: continuousObMonitoringEnabled ? conditionAccent : secondaryText),
-      const SizedBox(width: 8),
-      Expanded(child: Text(
-        continuousObMonitoringEnabled
-            ? _tr('المراقبة السحابية مفعّلة حسب إعداد التطبيق','Surveillance cloud activée dans les paramètres','Cloud monitoring is enabled in app settings')
-            : _tr('المراقبة السحابية متوقفة','Surveillance cloud désactivée','Cloud monitoring is turned off'),
-        style: TextStyle(color: primaryText, fontSize: 12),
-      )),
-      Text(continuousObMonitoringEnabled ? _tr('مفعّلة','Activée','On') : _tr('متوقفة','Désactivée','Off'),
-          style: TextStyle(color: continuousObMonitoringEnabled ? conditionAccent : secondaryText, fontWeight: FontWeight.bold, fontSize: 11)),
     ])),
     panel(Text(status, style: TextStyle(color: secondaryText))),
   ]);
@@ -1744,14 +1761,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _restoreNotificationHistory();
         _navigateToTab(6);
       },
-    )),
-    _alertsPanel(SwitchListTile(
-      value: continuousObMonitoringEnabled,
-      onChanged: _setContinuousObMonitoring,
-      activeColor: const Color(0xFFC94F62),
-      secondary: Icon(Icons.radar, color: continuousObMonitoringEnabled ? const Color(0xFFC94F62) : secondaryText),
-      title: Text(_tr('البحث المستمر عن مناطق OB الجديدة','Recherche continue des nouvelles zones OB','Continuous search for new OB zones'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
-      subtitle: Text(continuousObMonitoringEnabled ? _tr('المراقبة السحابية مفعّلة — يتم الفحص دورياً عند اكتمال إعداد Firebase','Surveillance cloud activée — vérification périodique après configuration Firebase','Cloud monitoring enabled — periodic checks run after Firebase setup') : _tr('متوقف — فعّله لتشغيل المراقبة السحابية','Désactivé — activez pour lancer la surveillance cloud','Off — enable cloud monitoring'), style: TextStyle(color: secondaryText)),
     )),
     TextField(
       style: TextStyle(color: primaryText),
