@@ -36,3 +36,4 @@ flutter_launcher_icons:
   image_path: "assets/images/app_icon_original_circular_no_crop.png"
   adaptive_icon_background: "#020C08"
   adaptive_icon_foreground: "assets/images/app_icon_original_circular_no_crop.png"
+  adaptive_icon_foreground_inset: 0
