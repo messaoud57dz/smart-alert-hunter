@@ -23,9 +23,16 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/header_dark.png
     - assets/images/header_light.png
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/app_icon_original_circular_no_crop.png"
+  adaptive_icon_background: "#020C08"
+  adaptive_icon_foreground: "assets/images/app_icon_original_circular_no_crop.png"
