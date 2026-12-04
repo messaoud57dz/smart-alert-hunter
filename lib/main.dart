@@ -2625,7 +2625,7 @@ class _GeometricWavesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GeometricWavesPainter oldDelegate) => oldDelegate.darkMode != darkMode || oldDelegate.accent != accent;
+  bool shouldRepaint(covariant _GeometricWavesPainter oldDelegate) => oldDelegate.darkMode != darkMode;
 }
 
 class _MiniMarketArtwork extends CustomPainter {
