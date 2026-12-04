@@ -1167,18 +1167,27 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: darkMode ? const [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)] : const [Color(0xFFE7EFE8), Color(0xFFDCE8DE), Color(0xFFD3E1D6)],
+          colors: darkMode
+              ? const [Color(0xFF241B0A), Color(0xFF100D06), Color(0xFF1B1508)]
+              : const [Color(0xFFFFF8E8), Color(0xFFFFFDF5), Color(0xFFF5EBD1)],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: darkMode ? neon.withOpacity(.42) : const Color(0xFF75A982), width: 1),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 12, offset: const Offset(0, 4))],
+        border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .72 : .78), width: 1.15),
+        boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(darkMode ? .09 : .08), blurRadius: 13, offset: const Offset(0, 4))],
       ),
       child: Column(children: [
         Row(children: [
-          CircleAvatar(
-            radius: 17,
-            backgroundColor: darkMode ? const Color(0xFF063D19) : const Color(0xFFD0E3D3),
-            child: Text('${index + 1}', style: TextStyle(color: darkMode ? neon : const Color(0xFF176B2D), fontWeight: FontWeight.bold)),
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: darkMode ? const Color(0xFF3A2A0D) : const Color(0xFFFFE7AD),
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFFB547), width: 1.2),
+              boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(.16), blurRadius: 7)],
+            ),
+            child: Text('${index + 1}', style: const TextStyle(color: Color(0xFFFFB547), fontWeight: FontWeight.w900)),
           ),
           const SizedBox(width: 7),
           Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
@@ -1551,75 +1560,83 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     ElevatedButton(onPressed: () => _navigateToTab(0), child: Text(_tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'))),
   ]);
 
-  Widget resultsView() => Column(children: [
-    SafeArea(
-      bottom: false,
-      child: Column(children: [
-        _pageHeader(Icons.candlestick_chart, _tr('فرص التداول','Opportunités','Trading Opportunities'), _tr('العملات ذات مناطق الطلب الصالحة مرتبة حسب الأقرب','Paires avec zones de demande valides, classées par proximité','Valid demand zones ranked by nearest distance'), accent: const Color(0xFFFFB547)),
-        if (loading || analyzing) const Padding(padding: EdgeInsets.only(bottom: 6), child: LinearProgressIndicator(minHeight: 2, color: neon, backgroundColor: Colors.white12)),
-      ]),
-    ),
-    Expanded(
+  Widget resultsView() => Stack(children: [
+    Positioned.fill(
       child: filteredCoins.isEmpty
-          ? Center(child: Text(hasAnalysisRun ? _tr('لا توجد نتائج ضمن هذا الاختيار','Aucun résultat pour cette sélection','No results for this selection') : _tr('لا توجد نتائج بعد','Aucun résultat pour le moment','No results yet'), style: TextStyle(color: secondaryText)))
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(12, 142, 12, 112),
+              child: Center(child: Text(hasAnalysisRun ? _tr('لا توجد نتائج ضمن هذا الاختيار','Aucun résultat pour cette sélection','No results for this selection') : _tr('لا توجد نتائج بعد','Aucun résultat pour le moment','No results yet'), style: TextStyle(color: secondaryText))),
+            )
           : ListView.builder(
-              padding: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.fromLTRB(0, 142, 0, 112),
               itemCount: filteredCoins.length,
               itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
             ),
     ),
-    SafeArea(
-      top: false,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: darkMode ? const [Color(0xFF032A12), Color(0xFF001307)] : const [Color(0xFFF0F7F1), Color(0xFFDCEBDF)]),
-          borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: darkMode ? neon.withOpacity(.45) : const Color(0xFF9AC5A3), width: 1),
-          boxShadow: [BoxShadow(color: (darkMode ? neon : const Color(0xFF397A4B)).withOpacity(darkMode ? .10 : .08), blurRadius: 12, offset: const Offset(0, 3))],
-        ),
-        child: Row(children: [
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-            onPressed: _goBackToPreviousTab,
-            icon: Icon(Icons.arrow_forward, color: darkMode ? neon : const Color(0xFF238A50), size: 23),
-            tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
+    Positioned(
+      left: 12,
+      right: 12,
+      bottom: 8,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+          decoration: BoxDecoration(
+            color: darkMode ? const Color(0xFF171307) : const Color(0xFFFFF9E9),
+            borderRadius: BorderRadius.circular(34),
+            border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .82 : .78), width: 1.15),
+            boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(darkMode ? .14 : .12), blurRadius: 14, offset: const Offset(0, 4))],
           ),
-          const SizedBox(width: 2),
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: [
-                for (final f in [('1d','1D'),('4h','4H'),('both',_tr('كلا الفريمين','Les deux unités','Both timeframes')),('all',_tr('جميعهم','Tous','All'))])
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 5),
-                    child: ChoiceChip(
-                      label: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        child: Text(f.$2),
-                      ),
-                      selected: resultFilter == f.$1,
-                      selectedColor: darkMode ? neon : conditionAccent,
-                      backgroundColor: darkMode ? const Color(0xFF062713) : const Color(0xFFE4F0E6),
-                      side: BorderSide(color: resultFilter == f.$1 ? (darkMode ? neon : conditionAccent) : (darkMode ? Colors.white24 : const Color(0xFFA7CDB0))),
-                      labelStyle: TextStyle(
-                        color: resultFilter == f.$1 ? (darkMode ? Colors.black : Colors.white) : (darkMode ? Colors.white : const Color(0xFF234B31)),
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onSelected: (_) => setState(() => resultFilter = f.$1),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-              ]),
+          child: Row(children: [
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+              onPressed: _goBackToPreviousTab,
+              icon: Icon(Icons.arrow_forward, color: const Color(0xFFFFB547), size: 23),
+              tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
             ),
-          ),
-        ]),
+            const SizedBox(width: 2),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final f in [('1d','1D'),('4h','4H'),('both',_tr('كلا الفريمين','Les deux unités','Both timeframes')),('all',_tr('جميعهم','Tous','All'))])
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 5),
+                      child: ChoiceChip(
+                        label: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          child: Text(f.$2),
+                        ),
+                        selected: resultFilter == f.$1,
+                        selectedColor: const Color(0xFFFFB547),
+                        backgroundColor: darkMode ? const Color(0xFF29200D) : const Color(0xFFFFF0C9),
+                        side: BorderSide(color: resultFilter == f.$1 ? const Color(0xFFFFB547) : const Color(0xFF9D7A36).withOpacity(.65)),
+                        labelStyle: TextStyle(
+                          color: resultFilter == f.$1 ? const Color(0xFF211805) : (darkMode ? Colors.white : const Color(0xFF59451D)),
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        onSelected: (_) => setState(() => resultFilter = f.$1),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
       ),
     ),
+    if (loading || analyzing)
+      const Positioned(
+        top: 124,
+        left: 12,
+        right: 12,
+        child: LinearProgressIndicator(minHeight: 2, color: Color(0xFFFFB547), backgroundColor: Colors.white12),
+      ),
   ]);
 
   Widget infoView(String title, IconData icon, String message) => ListView(children: [
