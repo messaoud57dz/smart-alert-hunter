@@ -213,7 +213,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     return appLanguage == 'fr' ? translated[0] : appLanguage == 'en' ? translated[1] : value;
   }
 
-  Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFE6EEE7);
+  Color get pageBackground {
+    final base = darkMode ? const Color(0xFF101218) : const Color(0xFFF3F5F4);
+    final tint = _pageAccentForTab();
+    return Color.lerp(base, tint, darkMode ? .105 : .075)!;
+  }
   Color get primaryText => appLanguage == 'ar'
       ? (darkMode ? Colors.white : const Color(0xFF12351D))
       : (darkMode ? const Color(0xFF8BE0A8) : const Color(0xFF168344));
@@ -2464,7 +2468,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         child: Stack(children: [
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(painter: _TradingBackdropPainter(darkMode)),
+              child: CustomPaint(painter: _TradingBackdropPainter(darkMode, _pageAccentForTab())),
             ),
           ),
           IndexedStack(index: selectedTab, children: pages),
@@ -2621,7 +2625,7 @@ class _GeometricWavesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _GeometricWavesPainter oldDelegate) => oldDelegate.darkMode != darkMode;
+  bool shouldRepaint(covariant _GeometricWavesPainter oldDelegate) => oldDelegate.darkMode != darkMode || oldDelegate.accent != accent;
 }
 
 class _MiniMarketArtwork extends CustomPainter {
@@ -2668,15 +2672,16 @@ class _MiniMarketArtwork extends CustomPainter {
 
 class _TradingBackdropPainter extends CustomPainter {
   final bool darkMode;
+  final Color accent;
 
-  const _TradingBackdropPainter(this.darkMode);
+  const _TradingBackdropPainter(this.darkMode, this.accent);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (!darkMode) return;
 
     final grid = Paint()
-      ..color = const Color(0xFF39FF14).withOpacity(.035)
+      ..color = accent.withOpacity(.045)
       ..strokeWidth = .6;
     for (var i = 1; i < 8; i++) {
       final y = size.height * i / 8;
@@ -2693,8 +2698,8 @@ class _TradingBackdropPainter extends CustomPainter {
       final y = size.height * (.10 + ((i * 7) % 17) / 100);
       final bullish = i % 4 != 0;
       final color = bullish
-          ? const Color(0xFF39FF14).withOpacity(.10)
-          : const Color(0xFF16A34A).withOpacity(.08);
+          ? accent.withOpacity(.12)
+          : accent.withOpacity(.075);
       final wick = Paint()
         ..color = color
         ..strokeWidth = 1.1;
@@ -2723,7 +2728,7 @@ class _TradingBackdropPainter extends CustomPainter {
         size.width, size.height * .69,
       );
     final chartPaint = Paint()
-      ..color = const Color(0xFF39FF14).withOpacity(.10)
+      ..color = accent.withOpacity(.11)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     canvas.drawPath(chart, chartPaint);
