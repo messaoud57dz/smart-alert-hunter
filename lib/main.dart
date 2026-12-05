@@ -144,6 +144,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   // Reuse one HTTP client so repeated Binance requests can reuse keep-alive
   // connections instead of opening a new connection for every timeframe.
   final http.Client _httpClient = http.Client();
+  final ScrollController _resultsScrollController = ScrollController();
 
 // Prefer Binance's public market-data mirror, with the main API as fallback.
   Future<http.Response> _binanceGet(
@@ -275,6 +276,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     openAlertsFromNotification.removeListener(_handleNotificationNavigation);
     notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
     _httpClient.close();
+    _resultsScrollController.dispose();
     super.dispose();
   }
 
@@ -1391,7 +1393,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _copyField(String label, String value, {Color color = Colors.white, double fontSize = 15}) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: color.withOpacity(.85)),
@@ -1422,7 +1424,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   Widget _zonePriceField(String label, double value, Color tint) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+    padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 0),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: tint.withOpacity(.8)),
@@ -1455,7 +1457,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final z = zone!;
     return Container(
       margin: const EdgeInsets.only(top: 1),
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
@@ -1495,7 +1497,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: darkMode ? const Color(0xFF211807) : const Color(0xFFFFF5DF),
         borderRadius: BorderRadius.circular(13),
@@ -1579,7 +1581,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final selectedDistance = _distanceForFilter(coin);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1611,7 +1613,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           const SizedBox(width: 4),
           _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: primaryText, fontSize: 11),
         ]),
-        const SizedBox(height: 1),
+        const SizedBox(height: 0),
         Row(children: [
           Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 15),
           const SizedBox(width: 2),
@@ -1638,7 +1640,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
-            padding: const EdgeInsets.only(top: 3),
+            padding: const EdgeInsets.only(top: 1),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
@@ -2155,13 +2157,16 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               child: Center(child: Text(hasAnalysisRun ? _tr('لا توجد نتائج ضمن هذا الاختيار','Aucun résultat pour cette sélection','No results for this selection') : _tr('لا توجد نتائج بعد','Aucun résultat pour le moment','No results yet'), style: TextStyle(color: secondaryText))),
             )
           : Scrollbar(
+              controller: _resultsScrollController,
               thumbVisibility: true,
               interactive: true,
+              scrollbarOrientation: ScrollbarOrientation.right,
               thickness: 4,
               radius: const Radius.circular(8),
               child: ListView.builder(
                 primary: true,
-                padding: const EdgeInsets.fromLTRB(0, 142, 0, 112),
+                controller: _resultsScrollController,
+                padding: const EdgeInsets.fromLTRB(8, 142, 8, 112),
                 itemCount: filteredCoins.length,
                 itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
               ),
