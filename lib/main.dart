@@ -2637,9 +2637,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     };
     final latestScore = (latest['averageScore'] as num?)?.toDouble() ?? 0;
     final previousScore = (previous?['averageScore'] as num?)?.toDouble();
-    return panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return _reportPanel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(Icons.insights_rounded, color: conditionAccent),
+        Icon(Icons.insights_rounded, color: const Color(0xFF55B6FF)),
         const SizedBox(width: 8),
         Expanded(child: Text(
           _tr('أداء إشارات الاستراتيجيات','Activité des signaux','Strategy signal activity'),
@@ -2957,7 +2957,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     _settingsPanel(ListTile(
       leading: const Icon(Icons.info_outline, color: const Color(0xFFD28BFF)),
       title: Text('Smart Alert Hunter V2', style: TextStyle(color: primaryText)),
-      subtitle: Text(_tr('نسخة تجريبية — لا تنفذ صفقات ولا تضمن الأرباح','Version expérimentale — n’exécute pas de transactions et ne garantit aucun profit','Experimental version — does not execute trades or guarantee profits'), style: TextStyle(color: secondaryText)),
+      subtitle: Text(_tr('التطبيق لا ينفذ الصفقات ولا يضمن الأرباح','L’application n’exécute pas de transactions et ne garantit aucun profit','The app does not execute trades or guarantee profits'), style: TextStyle(color: secondaryText)),
     )),
   ]);
 
