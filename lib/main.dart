@@ -67,17 +67,39 @@ class SmartAlertApp extends StatelessWidget {
         builder: (context, mode, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Smart Alert Hunter',
-          theme: ThemeData(colorSchemeSeed: Colors.green, brightness: Brightness.light, useMaterial3: true),
-          darkTheme: ThemeData(colorSchemeSeed: Colors.green, brightness: Brightness.dark, useMaterial3: true),
+          theme: ThemeData(
+            colorSchemeSeed: Colors.green,
+            brightness: Brightness.light,
+            useMaterial3: true,
+            textTheme: Typography.material2021().black.apply(
+              bodyColor: const Color(0xFF171717),
+              displayColor: const Color(0xFF080808),
+            ),
+          ),
+          darkTheme: ThemeData(
+            colorSchemeSeed: Colors.green,
+            brightness: Brightness.dark,
+            useMaterial3: true,
+            textTheme: Typography.material2021().white.apply(
+              bodyColor: const Color(0xFFE0E0E0),
+              displayColor: const Color(0xFFFFFFFF),
+            ),
+          ),
           themeMode: mode,
           home: ValueListenableBuilder<String>(
             valueListenable: appFontLanguage,
-            builder: (context, language, _) => DefaultTextStyle(
-              style: language == 'ar'
+            builder: (context, language, _) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              final baseFont = language == 'ar'
                   ? ArabicTextStyle(arabicFont: ArabicFont.dubai)
-                  : GoogleFonts.nunito(),
-              child: const ScannerPage(),
-            ),
+                  : GoogleFonts.nunito();
+              return DefaultTextStyle(
+                style: baseFont.copyWith(
+                  color: isDark ? const Color(0xFFF2F2F2) : const Color(0xFF171717),
+                ),
+                child: const ScannerPage(),
+              );
+            },
           ),
         ),
       );
@@ -215,8 +237,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       ? Color.lerp(const Color(0xFF101521), _pageAccentForTab(), .14)!
       : Color.lerp(const Color(0xFFE8EDF3), _pageAccentForTab(), .09)!;
   Color get pageBorder => _pageAccentForTab().withOpacity(darkMode ? .72 : .55);
-  Color get primaryText => darkMode ? const Color(0xFFF5F6FA) : const Color(0xFF202633);
-  Color get secondaryText => darkMode ? const Color(0xFFB9C0CD) : const Color(0xFF626C7B);
+  // Typography is grayscale in every app language: white gradations in dark mode,
+  // and black gradations in light mode. Page accents remain reserved for surfaces/borders.
+  Color get primaryText => darkMode ? const Color(0xFFFFFFFF) : const Color(0xFF111111);
+  Color get secondaryText => darkMode ? const Color(0xFFD6D6D6) : const Color(0xFF454545);
+  Color get tertiaryText => darkMode ? const Color(0xFFB5B5B5) : const Color(0xFF707070);
 
   @override
   void initState() {
