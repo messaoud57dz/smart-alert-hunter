@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
 import 'cloud_sync_service.dart';
 import 'ict_ob_algorithm.dart';
+import 'strategy_engine.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 final ValueNotifier<String> appFontLanguage = ValueNotifier<String>('ar');
@@ -147,6 +148,17 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   String appearanceMode = 'system';
   bool continuousObMonitoringEnabled = false;
   final Set<String> enabledAlertSymbols = <String>{};
+  // ICT OB remains enabled by default to preserve the original scanner behavior.
+  final Map<String, bool> strategyEnabled = <String, bool>{
+    'ob1d': true, 'ob4h': true, 'fvg': false, 'ema': false,
+    'rsi': false, 'volume': false, 'liquiditySweep': false, 'mss': false,
+  };
+  final Map<String, Set<String>> strategyTimeframes = <String, Set<String>>{
+    'fvg': <String>{'1h'}, 'ema': <String>{'4h'}, 'rsi': <String>{'1h'},
+    'volume': <String>{'1h'}, 'liquiditySweep': <String>{'1h'}, 'mss': <String>{'1h'},
+  };
+  String strategyMode = 'points'; // points, strict, hybrid
+  final Map<String, StrategyEvaluation> strategyEvaluations = <String, StrategyEvaluation>{};
 
   String _tr(String ar, String fr, String en) =>
       appLanguage == 'fr' ? fr : appLanguage == 'en' ? en : ar;
@@ -247,6 +259,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ? WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark
           : appearanceMode == 'dark';
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
+      for (final key in strategyEnabled.keys.toList()) {
+        strategyEnabled[key] = prefs.getBool('smart_alert_strategy_$key') ?? strategyEnabled[key]!;
+      }
+      strategyMode = prefs.getString('smart_alert_strategy_mode') ?? strategyMode;
+      final savedTimeframes = prefs.getString('smart_alert_strategy_timeframes');
+      if (savedTimeframes != null) {
+        try {
+          final decoded = jsonDecode(savedTimeframes) as Map<String, dynamic>;
+          for (final entry in decoded.entries) {
+            if (strategyTimeframes.containsKey(entry.key) && entry.value is List) {
+              strategyTimeframes[entry.key] = (entry.value as List).map((value) => value.toString()).toSet();
+            }
+          }
+        } catch (_) {
+          // Keep safe defaults if an older or malformed setting is found.
+        }
+      }
       enabledAlertSymbols
         ..clear()
         ..addAll((prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[])
@@ -268,8 +297,22 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
+        'strategyEnabled': Map<String, bool>.from(strategyEnabled),
+        'strategyTimeframes': strategyTimeframes.map((key, value) => MapEntry(key, value.toList())),
+        'strategyMode': strategyMode,
       },
     );
+  }
+
+  Future<void> _saveStrategyPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final entry in strategyEnabled.entries) {
+      await prefs.setBool('smart_alert_strategy_${entry.key}', entry.value);
+    }
+    await prefs.setString('smart_alert_strategy_mode', strategyMode);
+    await prefs.setString('smart_alert_strategy_timeframes',
+      jsonEncode(strategyTimeframes.map((key, value) => MapEntry(key, value.toList()))));
+    await _syncCloudSettings();
   }
 
   Future<void> _setLanguage(String value) async {
