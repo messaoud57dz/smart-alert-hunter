@@ -420,6 +420,25 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           return MapEntry(symbol, ObZone((z['low'] as num).toDouble(), (z['high'] as num).toDouble(), (z['distance'] as num).toDouble(), breaker: z['breaker'] as bool? ?? false));
         });
       }
+      Map<String, StrategyEvaluation> readStrategyEvaluations() {
+        final source = data['strategyEvaluations'] as Map<String, dynamic>? ?? <String, dynamic>{};
+        return source.map((symbol, value) {
+          final row = value as Map<String, dynamic>;
+          final rawSignals = row['signals'] as Map<String, dynamic>? ?? <String, dynamic>{};
+          return MapEntry(symbol, StrategyEvaluation(
+            signals: rawSignals.map((key, value) => MapEntry(key, value == true)),
+            score: (row['score'] as num?)?.toDouble() ?? 0,
+            fvgLow: (row['fvgLow'] as num?)?.toDouble(),
+            fvgHigh: (row['fvgHigh'] as num?)?.toDouble(),
+            fvgDistance: (row['fvgDistance'] as num?)?.toDouble(),
+            ema20: (row['ema20'] as num?)?.toDouble(),
+            ema50: (row['ema50'] as num?)?.toDouble(),
+            ema200: (row['ema200'] as num?)?.toDouble(),
+            rsi14: (row['rsi14'] as num?)?.toDouble(),
+            volumeRatio: (row['volumeRatio'] as num?)?.toDouble() ?? 0,
+          ));
+        });
+      }
       if (!mounted) return;
       setState(() {
         coins = restoredCoins;
@@ -429,6 +448,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         obZones4H
           ..clear()
           ..addAll(readZones('ob4h'));
+        strategyEvaluations
+          ..clear()
+          ..addAll(readStrategyEvaluations());
         analyzedSymbols
           ..clear()
           ..addAll((data['analyzed'] as List<dynamic>? ?? []).cast<String>());
@@ -458,10 +480,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       Map<String, dynamic> writeZones(Map<String, ObZone?> zones) => zones.map((symbol, zone) => MapEntry(symbol, zone == null ? null : {
         'low': zone.low, 'high': zone.high, 'distance': zone.distance, 'breaker': zone.breaker,
       }));
+      Map<String, dynamic> writeStrategyEvaluations() => strategyEvaluations.map((symbol, evaluation) => MapEntry(symbol, {
+        'signals': evaluation.signals,
+        'score': evaluation.score,
+        'fvgLow': evaluation.fvgLow,
+        'fvgHigh': evaluation.fvgHigh,
+        'fvgDistance': evaluation.fvgDistance,
+        'ema20': evaluation.ema20,
+        'ema50': evaluation.ema50,
+        'ema200': evaluation.ema200,
+        'rsi14': evaluation.rsi14,
+        'volumeRatio': evaluation.volumeRatio,
+      }));
       await prefs.setString('smart_alert_hunter_latest_scan', jsonEncode({
         'coins': coins.map((c) => {'symbol': c.symbol, 'price': c.price, 'volume': c.volume}).toList(),
         'ob1d': writeZones(obZones1D),
         'ob4h': writeZones(obZones4H),
+        'strategyEvaluations': writeStrategyEvaluations(),
         'analyzed': analyzedSymbols.toList(),
         'hasAnalysisRun': hasAnalysisRun,
         'lastScanAt': lastScanAt?.toIso8601String(),
@@ -481,6 +516,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         'valid1D': obZones1D.values.where(isValidZone).length,
         'valid4H': obZones4H.values.where(isValidZone).length,
         'validCoins': displayedCoins.length,
+        'strategyMode': strategyMode,
+        'strategyEnabled': Map<String, bool>.from(strategyEnabled),
+        'strategySignalCounts': <String, int>{
+          for (final key in strategyEnabled.keys)
+            key: strategyEvaluations.values.where((evaluation) => evaluation.signals[key] == true).length,
+        },
+        'averageScore': displayedCoins.isEmpty ? 0.0 :
+          displayedCoins.map((coin) => strategyEvaluations[coin.symbol]?.score ?? 0).reduce((a, b) => a + b) / displayedCoins.length,
         'coins': displayedCoins.take(100).map((coin) {
           final daily = obZones1D[coin.symbol];
           final four = obZones4H[coin.symbol];
@@ -493,6 +536,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             'volume': coin.volume,
             'ob1d': zoneData(daily),
             'ob4h': zoneData(four),
+            'strategy': strategyEvaluations[coin.symbol] == null ? null : {
+              'signals': strategyEvaluations[coin.symbol]!.signals,
+              'score': strategyEvaluations[coin.symbol]!.score,
+              'fvgLow': strategyEvaluations[coin.symbol]!.fvgLow,
+              'fvgHigh': strategyEvaluations[coin.symbol]!.fvgHigh,
+              'fvgDistance': strategyEvaluations[coin.symbol]!.fvgDistance,
+            },
           };
         }).toList(),
       };
