@@ -1400,7 +1400,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 Chip(
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  margin: EdgeInsets.zero,
                   labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   backgroundColor: darkMode ? const Color(0xFF302716) : const Color(0xFFFFF0CF),
                   side: BorderSide(color: resultAccent.withOpacity(.45)),
@@ -1415,7 +1414,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 (evaluation.fvgHigh ?? 0).toString() + '  •  ' +
                 (evaluation.fvgDistance ?? 0).toStringAsFixed(2) + '%',
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(color: resultAccent, fontSize: 10, fontWeight: FontWeight.bold))),
+                style: TextStyle(color: resultAccent, fontSize: 10, fontWeight: FontWeight.bold))),
             if (evaluation.rsi14 != null)
               Padding(padding: const EdgeInsets.only(top: 2), child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
                 style: TextStyle(color: secondaryText, fontSize: 10))),
