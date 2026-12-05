@@ -851,6 +851,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         hasAnalysisRun = false;
         obZones1D.clear();
         obZones4H.clear();
+        strategyEvaluations.clear();
         analyzedSymbols.clear();
         coins = found;
         status =
@@ -1238,7 +1239,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final pairs = pairMode == 'all' ? _tr('جميع الأزواج','Toutes les paires','All pairs') : pairMode == 'custom' ? customSymbol : _tr('أزواج USDT','Paires USDT','USDT pairs');
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
     final target = proximityTarget == '1d' ? _tr('OB يومي 1D','OB journalier 1D','Daily OB 1D') : proximityTarget == '4h' ? _tr('OB أربع ساعات 4H','OB 4 heures 4H','4-hour OB 4H') : _tr('إحدى المنطقتين 1D أو 4H','L’une des deux zones 1D ou 4H','Either 1D or 4H zone');
-    return '$pairs  •  ${_tr('السعر','Prix','Price')} ≤ ${_priceText(maxPrice)}  •  ${_tr('الحجم','Volume','Volume')} ≥ ${_volumeText(minVolume)}  •  $timeframe  •  ${_tr('الاقتراب','Proximité','Proximity')} ${proximityPercent == null ? _tr('بدون شرط','Sans condition','No condition') : '≤ ${proximityPercent}%'} ${_tr('من','de','from')} $target';
+    final active = _activeStrategyFlags();
+    const labels = <String, String>{'ob1d':'OB 1D','ob4h':'OB 4H','fvg':'FVG','ema':'EMA','rsi':'RSI','volume':'Volume','liquiditySweep':'Sweep','mss':'MSS'};
+    final selected = active.entries.where((entry) => entry.value).map((entry) => labels[entry.key] ?? entry.key).join(' + ');
+    final modeLabel = strategyMode == 'strict' ? 'Strict' : strategyMode == 'hybrid' ? 'Hybrid' : 'Points';
+    return '$pairs  •  ${_tr('السعر','Prix','Price')} ≤ ${_priceText(maxPrice)}  •  ${_tr('الحجم','Volume','Volume')} ≥ ${_volumeText(minVolume)}  •  $timeframe  •  $selected ($modeLabel)  •  ${_tr('الاقتراب','Proximity','Proximity')} ${proximityPercent == null ? _tr('بدون شرط','Sans condition','No condition') : '≤ ${proximityPercent}%'} ${_tr('من','de','from')} $target';
   }
 
   Future<void> _copy(String value) async {
@@ -1680,7 +1685,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = key == 'ob1d' || key == 'ob4h'; } strategyMode='points'; strategyTimeframes['fvg'] = <String>{'1h'}; strategyTimeframes['ema'] = <String>{'4h'}; strategyTimeframes['rsi'] = <String>{'1h'}; strategyTimeframes['volume'] = <String>{'1h'}; strategyTimeframes['liquiditySweep'] = <String>{'1h'}; strategyTimeframes['mss'] = <String>{'1h'}; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = key == 'ob1d' || key == 'ob4h'; } strategyMode='points'; rsiPeriod=14; volumeMultiplier=1.5; rsiPeriodController.text='14'; volumeMultiplierController.text='1.5'; strategyTimeframes['fvg'] = <String>{'1h'}; strategyTimeframes['ema'] = <String>{'4h'}; strategyTimeframes['rsi'] = <String>{'1h'}; strategyTimeframes['volume'] = <String>{'1h'}; strategyTimeframes['liquiditySweep'] = <String>{'1h'}; strategyTimeframes['mss'] = <String>{'1h'}; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: conditionAccent, side: const BorderSide(color: conditionAccent)),
               )),
