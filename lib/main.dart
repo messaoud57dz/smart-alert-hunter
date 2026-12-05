@@ -613,9 +613,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   List<Coin> get alertCoins {
     final query = alertSearch.trim().toUpperCase();
+    final threshold = proximityPercent ?? double.infinity;
     final matches = displayedCoins.where((coin) {
-      final distance = nearestValidDistance(coin.symbol);
-      return distance != null && distance <= 5 &&
+      final distance = nearestValidDistance(coin.symbol) ??
+          strategyEvaluations[coin.symbol]?.fvgDistance;
+      return distance != null && distance <= threshold &&
           (query.isEmpty || coin.symbol.toUpperCase().contains(query));
     }).toList();
     matches.sort((a, b) =>
