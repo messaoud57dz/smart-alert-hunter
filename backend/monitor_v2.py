@@ -138,13 +138,14 @@ def find_bullish_ob(candles, current_price, allow_touched=False):
 
 
 def parse_klines(rows):
-    # Binance kline columns: open time, open, high, low, close, ...
+    # Binance kline columns: open time, open, high, low, close, base volume, ...
     return [{
         "openTime": int(row[0]),
         "open": float(row[1]),
         "high": float(row[2]),
         "low": float(row[3]),
         "close": float(row[4]),
+        "volume": float(row[5]),
     } for row in rows]
 
 
@@ -195,28 +196,70 @@ def should_scan_symbol(symbol, market, filters):
     return True
 
 
-def configured_timeframes(filters):
-    """Return every timeframe the user selected for OB monitoring."""
+def configured_strategies(filters):
+    """Return enabled zone strategies and their independent timeframes."""
+    selected = filters.get("strategyEnabled")
     analysis_mode = filters.get("analysisMode", "both")
-    if analysis_mode == "both":
-        return ("1d", "4h")
-    if analysis_mode in ("1d", "4h"):
-        return (analysis_mode,)
-    return ("1d",)
+    if not isinstance(selected, dict):
+        # Backward compatibility for installations with pre-strategy settings.
+        if analysis_mode == "both":
+            return [("ob", "1d"), ("ob", "4h")]
+        if analysis_mode in ("1d", "4h"):
+            return [("ob", analysis_mode)]
+        return [("ob", "1d")]
+
+    configured = []
+    if selected.get("ob1d", True) and analysis_mode != "4h":
+        configured.append(("ob", "1d"))
+    if selected.get("ob4h", True) and analysis_mode != "1d":
+        configured.append(("ob", "4h"))
+
+    timeframes = filters.get("strategyTimeframes") or {}
+    if selected.get("fvg", False):
+        frames = timeframes.get("fvg", ["1h"])
+        for timeframe in frames if isinstance(frames, list) else ["1h"]:
+            if timeframe in ("15m", "1h", "4h", "1d"):
+                configured.append(("fvg", timeframe))
+    return configured
+
+
+def find_bullish_fvg(candles, current_price):
+    """Find the newest unfilled bullish three-candle fair-value gap."""
+    for index in range(len(candles) - 1, 1, -1):
+        lower = candles[index - 2]["high"]
+        upper = candles[index]["low"]
+        if upper <= lower or current_price <= upper:
+            continue
+        fully_filled = any(
+            later["low"] <= lower for later in candles[index + 1:]
+        )
+        if fully_filled:
+            continue
+        return {
+            "low": lower,
+            "high": upper,
+            "distance": ((current_price - upper) / current_price) * 100.0,
+            "breaker": False,
+        }
+    return None
 
 
 def scan_symbol(symbol, market, filters):
     price = market[symbol]["price"]
-    zones = {}
-    for timeframe in configured_timeframes(filters):
+    zones = []
+    for strategy, timeframe in configured_strategies(filters):
         rows = api_get("/api/v3/klines", {
             "symbol": symbol, "interval": timeframe, "limit": str(CANDLE_LIMIT)
         })
-        # Match V2 analyzeCoin(): it passes the complete Binance kline response.
         candles = parse_klines(rows)
-        zone = find_bullish_ob(candles, price, allow_touched=True)
-        if zone and not zone["breaker"]:
-            zones[timeframe] = zone
+        if strategy == "ob":
+            zone = find_bullish_ob(candles, price, allow_touched=True)
+        elif strategy == "fvg":
+            zone = find_bullish_fvg(candles, price)
+        else:
+            continue
+        if zone and not zone.get("breaker", False):
+            zones.append((strategy, timeframe, zone))
 
     if not zones:
         return []
@@ -224,21 +267,22 @@ def scan_symbol(symbol, market, filters):
     minute_rows = api_get("/api/v3/klines", {
         "symbol": symbol, "interval": "1m", "limit": "30"
     })
-    # Ignore the currently forming 1m candle so a partial wick is not marked processed.
     closed_minute_rows = parse_klines(minute_rows[:-1])
-    # Keep independent state for each selected timeframe; never choose only
-    # the nearest zone when the user has selected both 1D and 4H.
     return [{
+        "strategy": strategy,
         "timeframe": timeframe,
         "price": price,
         "zoneLow": zone["low"],
         "zoneHigh": zone["high"],
         "touchCandles": closed_minute_rows,
-    } for timeframe, zone in zones.items()]
+    } for strategy, timeframe, zone in zones]
 
 
-def state_id(symbol, timeframe):
-    return hashlib.sha256(f"{symbol}:{timeframe}".encode()).hexdigest()[:40]
+def state_id(symbol, timeframe, strategy="ob"):
+    # Preserve the historical ICT OB document IDs so existing alert state
+    # and pending notifications continue working after this update.
+    key = f"{symbol}:{timeframe}" if strategy == "ob" else f"{symbol}:{timeframe}:{strategy}"
+    return hashlib.sha256(key.encode()).hexdigest()[:40]
 
 def evaluate_zone_touch(minute_candles, zone_low, zone_high, previous_state=None):
     """Process minute wicks once; re-arm only after a full candle above the zone."""
@@ -317,8 +361,10 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
         return 0
 
     title = f"تنبيه تداول · {symbol}"
+    strategy = pending.get("strategy", "ob")
+    strategy_label = "Bullish FVG" if strategy == "fvg" else "ICT Bullish OB"
     body = (
-        f'ICT Bullish OB {pending["timeframe"].upper()} | '
+        f'{strategy_label} {pending["timeframe"].upper()} | '
         f'اقترب السعر من منطقة الطلب | '
         f'{pending["priceAtDetection"]:.8g} USDT'
     )
@@ -331,7 +377,7 @@ def deliver_pending_alert(state_ref, pending, symbol, device_tokens):
             "timeframe": pending["timeframe"],
             "zoneLow": str(pending["zoneLow"]),
             "zoneHigh": str(pending["zoneHigh"]),
-            "alertType": "order_block_first_touch",
+            "alertType": "fair_value_gap_first_touch" if strategy == "fvg" else "order_block_first_touch",
         },
         android=messaging.AndroidConfig(
             priority="high",
@@ -422,16 +468,18 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
 
             results = scan_symbol(symbol, market, filters)
             if not results:
-                log(f"{symbol}: no valid non-breaker OB in the selected timeframe(s)")
+                log(f"{symbol}: no valid active OB/FVG zone in the selected strategy timeframes")
                 continue
 
             for result in results:
+                strategy = result.get("strategy", "ob")
                 timeframe = result["timeframe"]
-                log(f"{symbol} {timeframe}: valid OB "
+                label = "FVG" if strategy == "fvg" else "ICT OB"
+                log(f"{symbol} {timeframe}: valid {label} "
                     f"{result['zoneLow']:.8g}-{result['zoneHigh']:.8g}; "
                     f"{len(result['touchCandles'])} closed 1m candles available")
 
-                sid = state_id(symbol, timeframe)
+                sid = state_id(symbol, timeframe, strategy)
                 state_ref = user_ref.collection("alert_states").document(sid)
                 previous = state_ref.get()
                 previous_data = previous.to_dict() or {}
@@ -453,11 +501,13 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                         "zoneLow": result["zoneLow"],
                         "zoneHigh": result["zoneHigh"],
                         "timeframe": timeframe,
+                        "strategy": strategy,
                         "deliveredDeviceIds": [],
                     }
                 state_ref.set({
                     "symbol": symbol,
                     "timeframe": timeframe,
+                    "strategy": strategy,
                     **next_state,
                     "pendingAlert": pending,
                     "lastCheckedAt": firestore.SERVER_TIMESTAMP,
