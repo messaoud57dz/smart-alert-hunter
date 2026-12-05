@@ -178,15 +178,16 @@ class StrategyEngine {
       }
     }
 
+    // Score is measured against the full 100-point strategy set, not only
+    // enabled indicators. Otherwise two enabled OB checks can misleadingly
+    // display 100/100 while the other confirmations are switched off.
     var earned = 0.0;
-    var available = 0.0;
     for (final entry in weights.entries) {
-      if (enabled[entry.key] == true) {
-        available += entry.value;
-        if (signals[entry.key] == true) earned += entry.value;
+      if (enabled[entry.key] == true && signals[entry.key] == true) {
+        earned += entry.value;
       }
     }
-    final score = available == 0 ? 0.0 : (earned / available) * 100;
+    final score = earned;
 
     return StrategyEvaluation(
       signals: signals,
