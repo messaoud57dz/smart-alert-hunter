@@ -1270,6 +1270,76 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _strategySummary(Coin coin) {
+    final evaluation = strategyEvaluations[coin.symbol];
+    if (evaluation == null) return const SizedBox.shrink();
+    final active = _activeStrategyFlags();
+    const labels = <String, String>{
+      'ob1d': 'ICT OB 1D', 'ob4h': 'ICT OB 4H', 'fvg': 'FVG',
+      'ema': 'EMA', 'rsi': 'RSI', 'volume': 'Volume',
+      'liquiditySweep': 'Liquidity Sweep', 'mss': 'MSS',
+    };
+    final activeKeys = active.keys.where((key) => active[key] == true).toList();
+    final allConfirmed = StrategyEngine.passesAllEnabled(evaluation.signals, active);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: darkMode ? const Color(0xFF062616) : const Color(0xFFE3EEE5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: conditionAccent.withOpacity(.45)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(
+            _tr('قوة الإشارات','Force des signaux','Signal strength'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11),
+          )),
+          Text(evaluation.score.toStringAsFixed(0) + '/100',
+            style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+          if (strategyMode == 'hybrid') ...[
+            const SizedBox(width: 6),
+            Icon(allConfirmed ? Icons.verified_rounded : Icons.info_outline,
+              color: allConfirmed ? conditionAccent : secondaryText, size: 16),
+          ],
+        ]),
+        const SizedBox(height: 5),
+        Wrap(spacing: 5, runSpacing: 5, children: [
+          for (final key in activeKeys)
+            Chip(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              label: Text(labels[key] ?? key, style: const TextStyle(fontSize: 9)),
+              avatar: Icon(evaluation.signals[key] == true ? Icons.check_circle : Icons.radio_button_unchecked,
+                size: 13, color: evaluation.signals[key] == true ? conditionAccent : secondaryText),
+            ),
+        ]),
+        if (evaluation.hasFvg)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              'FVG: ' + (evaluation.fvgLow ?? 0).toString() + ' – ' +
+              (evaluation.fvgHigh ?? 0).toString() + '  •  ' +
+              (evaluation.fvgDistance ?? 0).toStringAsFixed(2) + '%',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: conditionAccent, fontSize: 10, fontWeight: FontWeight.bold),
+            ),
+          ),
+        if (strategyMode == 'hybrid')
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              allConfirmed
+                ? _tr('تأكيد جميع الشروط المفعلة','Toutes les conditions actives sont confirmées','All enabled conditions confirmed')
+                : _tr('بعض الشروط المفعلة لم تؤكد بعد','Certaines conditions actives ne sont pas confirmées','Some enabled conditions are not confirmed'),
+              style: TextStyle(color: allConfirmed ? conditionAccent : secondaryText, fontSize: 10),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _coinCard(Coin coin, int index) {
     final daily = obZones1D[coin.symbol];
     final four = obZones4H[coin.symbol];
@@ -1315,6 +1385,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         ]),
         _zoneCard('1D', daily, const Color(0xFFFF3030)),
         _zoneCard('4H', four, const Color(0xFF168BE8)),
+        _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
             padding: const EdgeInsets.only(top: 5),
