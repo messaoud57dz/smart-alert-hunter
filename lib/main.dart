@@ -155,6 +155,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     'volume': <String>{'1h'}, 'liquiditySweep': <String>{'1h'}, 'mss': <String>{'1h'},
   };
   String strategyMode = 'points'; // points, strict, hybrid
+  int rsiPeriod = 14;
+  double volumeMultiplier = 1.5;
   final Map<String, StrategyEvaluation> strategyEvaluations = <String, StrategyEvaluation>{};
 
   String _tr(String ar, String fr, String en) =>
@@ -260,6 +262,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         strategyEnabled[key] = prefs.getBool('smart_alert_strategy_$key') ?? strategyEnabled[key]!;
       }
       strategyMode = prefs.getString('smart_alert_strategy_mode') ?? strategyMode;
+      rsiPeriod = prefs.getInt('smart_alert_rsi_period') ?? rsiPeriod;
+      volumeMultiplier = prefs.getDouble('smart_alert_volume_multiplier') ?? volumeMultiplier;
       final savedTimeframes = prefs.getString('smart_alert_strategy_timeframes');
       if (savedTimeframes != null) {
         try {
@@ -307,6 +311,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       await prefs.setBool('smart_alert_strategy_${entry.key}', entry.value);
     }
     await prefs.setString('smart_alert_strategy_mode', strategyMode);
+    await prefs.setInt('smart_alert_rsi_period', rsiPeriod);
+    await prefs.setDouble('smart_alert_volume_multiplier', volumeMultiplier);
     await prefs.setString('smart_alert_strategy_timeframes',
       jsonEncode(strategyTimeframes.map((key, value) => MapEntry(key, value.toList()))));
     await _syncCloudSettings();
@@ -1021,6 +1027,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       if (bars.isEmpty) return null;
       final evaluation = StrategyEngine.evaluate(
         bars, currentPrice: coin.price, enabled: frameKeys,
+        rsiPeriod: rsiPeriod, volumeMultiplier: volumeMultiplier,
       );
       return MapEntry<String, StrategyEvaluation>(frame, evaluation);
     }));
@@ -1456,6 +1463,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final customVolumeController = TextEditingController(text: minVolume?.toStringAsFixed(0) ?? '');
     final symbolController = TextEditingController(text: customSymbol);
     final customDistanceController = TextEditingController(text: proximityPercent?.toString() ?? '');
+    final rsiPeriodController = TextEditingController(text: rsiPeriod.toString());
+    final volumeMultiplierController = TextEditingController(text: volumeMultiplier.toString());
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1525,6 +1534,39 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text(_tr('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.','L’analyse journalière utilise le Bullish OB le plus récent selon l’algorithme ICT actuel et exclut les zones invalidées.','Daily analysis uses the latest Bullish OB under the current ICT algorithm and excludes invalidated zones.'), style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
               ]), Icons.show_chart),
               section('7. الاستراتيجيات والمؤشرات', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(_tr('إعدادات جاهزة','Profils rapides','Quick presets'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+                Wrap(spacing: 6, runSpacing: 5, children: [
+                  for (final preset in <(String, String)>[
+                    ('ict', 'ICT OB'), ('fvg', 'FVG only'), ('combo', 'ICT + FVG + MSS'), ('all', _tr('الكل','Tout','All')),
+                  ])
+                    ChoiceChip(
+                      label: Text(preset.$2),
+                      selected: false,
+                      onSelected: (_) {
+                        setSheet(() {
+                          for (final key in strategyEnabled.keys.toList()) {
+                            strategyEnabled[key] = false;
+                          }
+                          if (preset.$1 == 'ict') {
+                            strategyEnabled['ob1d'] = true;
+                            strategyEnabled['ob4h'] = true;
+                          } else if (preset.$1 == 'fvg') {
+                            strategyEnabled['fvg'] = true;
+                          } else if (preset.$1 == 'combo') {
+                            strategyEnabled['ob1d'] = true;
+                            strategyEnabled['ob4h'] = true;
+                            strategyEnabled['fvg'] = true;
+                            strategyEnabled['mss'] = true;
+                          } else {
+                            for (final key in strategyEnabled.keys.toList()) {
+                              strategyEnabled[key] = true;
+                            }
+                          }
+                        });
+                      },
+                    ),
+                ]),
+                const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 6, children: [
                   OutlinedButton.icon(
                     onPressed: () { setSheet(() { for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = true; } }); },
@@ -1608,6 +1650,22 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(_tr('عند إيقاف ICT OB وتشغيل FVG وحده، يبحث الفحص عن فجوات FVG دون اشتراط وجود منطقة OB.','Si ICT OB est désactivé et FVG activé seul, l’analyse recherche les FVG sans exiger une zone OB.','With ICT OB off and FVG on by itself, the scanner searches FVGs without requiring an OB zone.'), style: TextStyle(color: secondaryText, fontSize: 11)),
                 ),
+                const Divider(),
+                Text(_tr('إعدادات المؤشرات','Paramètres des indicateurs','Indicator parameters'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+                TextField(
+                  controller: rsiPeriodController,
+                  keyboardType: TextInputType.number,
+                  style: TextStyle(color: primaryText),
+                  decoration: InputDecoration(labelText: 'RSI Period (2–50)', labelStyle: TextStyle(color: secondaryText)),
+                  onChanged: (value) { final number = int.tryParse(value); if (number != null && number >= 2 && number <= 50) rsiPeriod = number; },
+                ),
+                TextField(
+                  controller: volumeMultiplierController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: TextStyle(color: primaryText),
+                  decoration: InputDecoration(labelText: _tr('مضاعف حجم التداول (مثال 1.5)','Multiplicateur de volume (ex. 1,5)','Volume multiplier (e.g. 1.5)'), labelStyle: TextStyle(color: secondaryText)),
+                  onChanged: (value) { final number = double.tryParse(value); if (number != null && number >= 1 && number <= 10) volumeMultiplier = number; },
+                ),
               ]), Icons.auto_graph),
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
@@ -1636,7 +1694,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ]),
         ));
       }),
-    ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); });
+    ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); customDistanceController.dispose(); rsiPeriodController.dispose(); volumeMultiplierController.dispose(); });
   }
 
 
