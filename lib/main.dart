@@ -2168,7 +2168,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 trackVisibility: true,
                 interactive: true,
                 scrollbarOrientation: ScrollbarOrientation.right,
-                minThumbLength: 60,
                 thickness: 7,
                 radius: const Radius.circular(10),
                 child: ListView.builder(
