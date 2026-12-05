@@ -1410,24 +1410,31 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _zonePriceField(String label, double value, Color tint) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: tint.withOpacity(.8)),
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
     ),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: secondaryText, fontSize: 8)),
-        Text(value.toString(), textDirection: TextDirection.ltr,
-          style: TextStyle(color: primaryText, fontSize: 9, fontWeight: FontWeight.bold)),
-      ])),
+    child: Row(children: [
+      Expanded(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: secondaryText, fontSize: 7.5)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(value.toString(),
+            textDirection: TextDirection.ltr,
+            style: TextStyle(color: primaryText, fontSize: 8.5, fontWeight: FontWeight.bold))),
+        ],
+      )),
       IconButton(
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
         padding: EdgeInsets.zero,
         onPressed: () => _copy(value.toString()),
-        icon: Icon(Icons.copy, color: tint, size: 11),
+        icon: Icon(Icons.copy, color: tint, size: 10),
       ),
     ]),
   );
@@ -1437,23 +1444,25 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final z = zone!;
     return Container(
       margin: const EdgeInsets.only(top: 1),
-      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Text('ICT Bullish OB $timeframe',
-          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 9)),
-        Wrap(spacing: 2, runSpacing: 1, children: [
-          _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint),
-          _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 8.5)),
+        Row(children: [
+          Expanded(child: _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint)),
+          const SizedBox(width: 3),
+          Expanded(child: _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint)),
         ]),
         Align(alignment: Alignment.centerLeft,
           child: Text('${_tr('المسافة','Distance','Distance')}: ‎${z.distance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 9))),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 8))),
       ]),
     );
   }
