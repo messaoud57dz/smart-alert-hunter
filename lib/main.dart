@@ -1389,6 +1389,27 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               style: TextStyle(color: conditionAccent, fontSize: 10, fontWeight: FontWeight.bold),
             ),
           ),
+        if (evaluation.rsi14 != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
+              style: TextStyle(color: secondaryText, fontSize: 10)),
+          ),
+        if (evaluation.ema20 != null && evaluation.ema50 != null && evaluation.ema200 != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('EMA 20 / 50 / 200: ' +
+              evaluation.ema20!.toStringAsFixed(6) + ' / ' +
+              evaluation.ema50!.toStringAsFixed(6) + ' / ' +
+              evaluation.ema200!.toStringAsFixed(6),
+              style: TextStyle(color: secondaryText, fontSize: 9)),
+          ),
+        if (evaluation.volumeRatio > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('Volume ratio: ' + evaluation.volumeRatio.toStringAsFixed(2) + 'x',
+              style: TextStyle(color: secondaryText, fontSize: 10)),
+          ),
         if (strategyMode == 'hybrid')
           Padding(
             padding: const EdgeInsets.only(top: 4),
