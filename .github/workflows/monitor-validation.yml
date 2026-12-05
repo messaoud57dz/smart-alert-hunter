@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/firebase-background-alerts
+      - feature/restore-strategies-219
     paths:
       - "backend/monitor_v2.py"
       - "backend/send_test_notification.py"
@@ -11,6 +12,7 @@ on:
       - "backend/requirements-monitor.txt"
       - "lib/main.dart"
       - "lib/ict_ob_algorithm.dart"
+      - "lib/strategy_engine.dart"
       - "lib/cloud_sync_service.dart"
       - "test/**"
       - ".github/workflows/monitor-validation.yml"
