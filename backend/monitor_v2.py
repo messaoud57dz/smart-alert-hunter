@@ -115,8 +115,9 @@ def find_bullish_ob(candles, current_price, allow_touched=False):
         for j in range(len(bullish_obs) - 1, -1, -1):
             element = bullish_obs[j]
             if not element["breaker"]:
-                body_low = min(candle["close"], candle["open"])
-                if body_low < element["bottom"]:
+                # Match Dart: invalidate only when the candle CLOSES below
+                # the OB lower boundary; a wick/open below is not enough.
+                if candle["close"] < element["bottom"]:
                     element["breaker"] = True
             elif candle["close"] > element["top"]:
                 bullish_obs.pop(j)
