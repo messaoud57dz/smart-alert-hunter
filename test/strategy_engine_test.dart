@@ -19,7 +19,24 @@ void main() {
     expect(result.signals['ob1d'], isFalse);
     expect(result.signals['ob4h'], isFalse);
     expect(result.hasFvg, isTrue);
-    expect(result.score, 100);
+    expect(result.score, 5); // FVG carries five points out of the full 100.
+  });
+
+
+  test('OB-only confirmations cannot report a perfect 100-point score', () {
+    const bars = <StrategyBar>[
+      StrategyBar(open: 9, high: 10, low: 8, close: 9, volume: 100),
+      StrategyBar(open: 9, high: 10, low: 8, close: 9, volume: 100),
+      StrategyBar(open: 9, high: 10, low: 8, close: 9, volume: 100),
+    ];
+    final result = StrategyEngine.evaluate(
+      bars,
+      currentPrice: 9,
+      enabled: const <String, bool>{'ob1d': true, 'ob4h': true},
+      hasOb1d: true,
+      hasOb4h: true,
+    );
+    expect(result.score, 35);
   });
 
   test('all optional strategies disabled does not add hidden requirements', () {
