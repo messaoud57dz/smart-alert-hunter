@@ -1172,7 +1172,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     try {
       // Bounded parallelism: increase throughput without launching every
       // market request at once and risking Binance rate limits.
-      const batchSize = 6;
+      // Keep concurrency at the previously stable level: each coin may
+      // request both 1D and 4H candles, so six coins can create twelve
+      // simultaneous Binance requests and trigger throttling/retries.
+      const batchSize = 3;
       for (int i = 0; i < coins.length; i += batchSize) {
         if (_stopRequested) break;
         final end = (i + batchSize < coins.length) ? i + batchSize : coins.length;
@@ -1377,7 +1380,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _copyField(String label, String value, {Color color = Colors.white, double fontSize = 15}) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: color.withOpacity(.85)),
@@ -1385,15 +1388,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: color.withOpacity(.8), fontSize: 10)),
+        Text(label, style: TextStyle(color: color.withOpacity(.8), fontSize: 8)),
         Text(value, textDirection: TextDirection.ltr, style: TextStyle(color: color, fontSize: fontSize, fontWeight: FontWeight.bold)),
       ])),
       IconButton(
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
         padding: EdgeInsets.zero,
         onPressed: () => _copy(value),
-        icon: Icon(Icons.copy, color: color, size: 17),
+        icon: Icon(Icons.copy, color: color, size: 13),
       ),
     ]),
   );
@@ -1407,7 +1410,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _zonePriceField(String label, double value, Color tint) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: tint.withOpacity(.8)),
@@ -1417,14 +1420,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: TextStyle(color: secondaryText, fontSize: 8)),
         Text(value.toString(), textDirection: TextDirection.ltr,
-          style: TextStyle(color: primaryText, fontSize: 10, fontWeight: FontWeight.bold)),
+          style: TextStyle(color: primaryText, fontSize: 9, fontWeight: FontWeight.bold)),
       ])),
       IconButton(
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
         padding: EdgeInsets.zero,
         onPressed: () => _copy(value.toString()),
-        icon: Icon(Icons.copy, color: tint, size: 13),
+        icon: Icon(Icons.copy, color: tint, size: 11),
       ),
     ]),
   );
@@ -1433,8 +1436,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     if (!isValidZone(zone)) return const SizedBox.shrink();
     final z = zone!;
     return Container(
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      margin: const EdgeInsets.only(top: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
@@ -1442,15 +1445,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('ICT Bullish OB $timeframe',
-          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11)),
-        Wrap(spacing: 4, runSpacing: 3, children: [
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 9)),
+        Wrap(spacing: 2, runSpacing: 1, children: [
           _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint),
           _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint),
         ]),
         Align(alignment: Alignment.centerLeft,
           child: Text('${_tr('المسافة','Distance','Distance')}: ‎${z.distance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 10))),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 9))),
       ]),
     );
   }
@@ -1555,8 +1558,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final four = obZones4H[coin.symbol];
     final selectedDistance = _distanceForFilter(coin);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-      padding: const EdgeInsets.all(4),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1565,15 +1568,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               ? const [Color(0xFF241B0A), Color(0xFF100D06), Color(0xFF1B1508)]
               : const [Color(0xFFFFF8E8), Color(0xFFFFFDF5), Color(0xFFF5EBD1)],
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(19),
         border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .72 : .78), width: 1.15),
-        boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(darkMode ? .09 : .08), blurRadius: 13, offset: const Offset(0, 4))],
+        boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(darkMode ? .09 : .08), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(children: [
         Row(children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 27,
+            height: 27,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: darkMode ? const Color(0xFF3A2A0D) : const Color(0xFFFFE7AD),
@@ -1583,23 +1586,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             ),
             child: Text('${index + 1}', style: TextStyle(color: primaryText, fontWeight: FontWeight.w900)),
           ),
-          const SizedBox(width: 7),
-          Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: primaryText, fontSize: 14)),
-          const SizedBox(width: 6),
-          _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: primaryText, fontSize: 13),
-        ]),
-        const SizedBox(height: 3),
-        Row(children: [
-          Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 18),
           const SizedBox(width: 4),
+          Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: primaryText, fontSize: 12)),
+          const SizedBox(width: 4),
+          _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: primaryText, fontSize: 11),
+        ]),
+        const SizedBox(height: 1),
+        Row(children: [
+          Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 15),
+          const SizedBox(width: 2),
           Expanded(child: Text('${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${_compactTradingVolume(coin.volume)}',
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 11))),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 9))),
           Text(
             selectedDistance == null
                 ? _tr('لا توجد منطقة','Aucune zone','No zone')
                 : '${resultFilter == '1d' ? _tr('مسافة 1D','Distance 1D','1D distance') : resultFilter == '4h' ? _tr('مسافة 4H','Distance 4H','4H distance') : resultFilter == 'both' ? _tr('متوسط مسافة الفريمين','Distance moyenne des deux unités','Average distance across timeframes') : _tr('أقرب منطقة','Zone la plus proche','Nearest zone')}: ‎${selectedDistance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 10),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 9),
           ),
         ]),
         if (isValidZone(daily) && isValidZone(four))
@@ -1615,12 +1618,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
-            padding: const EdgeInsets.only(top: 5),
+            padding: const EdgeInsets.only(top: 3),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
                 '${_tr('آخر تحليل لهذه المناطق','Dernière analyse de ces zones','Last analysis of these zones')}: ${_formatScanTime(lastScanAt!)}',
-                style: TextStyle(color: secondaryText, fontSize: 10),
+                style: TextStyle(color: secondaryText, fontSize: 9),
               ),
             ),
           ),
