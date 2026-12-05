@@ -703,6 +703,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     setState(() { loading = true; status = _tr('جارٍ الاتصال بـ Binance...','Connexion à Binance...','Connecting to Binance...'); });
 
     try {
+      // Verify current Binance Spot listings before considering any ticker.
+      // Fail closed: never fall back to stale/cached symbol lists.
+      final exchangeInfoResponse = await _binanceGet('/api/v3/exchangeInfo');
+      if (exchangeInfoResponse.statusCode != 200) {
+        throw Exception('Unable to verify current Binance Spot listings');
+      }
+      final exchangeInfo = jsonDecode(exchangeInfoResponse.body) as Map<String, dynamic>;
+      final exchangeSymbols = (exchangeInfo['symbols'] as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .where((pair) =>
+              pair['status'] == 'TRADING' &&
+              pair['isSpotTradingAllowed'] == true &&
+              (pair['quoteAsset']?.toString().toUpperCase() == 'USDT') &&
+              (pair['symbol']?.toString().endsWith('USDT') ?? false))
+          .map((pair) => pair['symbol'].toString().toUpperCase())
+          .toSet();
+
       final response = await _binanceGet('/api/v3/ticker/24hr');
 
       if (response.statusCode != 200) {
@@ -722,7 +739,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
         final symbol = row['symbol']?.toString() ?? '';
 
-        if (!symbol.endsWith('USDT') || isStablecoinSymbol(symbol)) continue;
+        if (!symbol.endsWith('USDT') || isStablecoinSymbol(symbol) || !exchangeSymbols.contains(symbol.toUpperCase())) continue;
 
         final price = double.tryParse(
               row['lastPrice']?.toString() ?? '',
