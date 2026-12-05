@@ -1292,7 +1292,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _zonePriceField(String label, double value, Color tint) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: tint.withOpacity(.8)),
@@ -1306,7 +1306,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       ])),
       IconButton(
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+        constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
         padding: EdgeInsets.zero,
         onPressed: () => _copy(value.toString()),
         icon: Icon(Icons.copy, color: tint, size: 13),
@@ -1318,8 +1318,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     if (!isValidZone(zone)) return const SizedBox.shrink();
     final z = zone!;
     return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      margin: const EdgeInsets.only(top: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
@@ -1330,7 +1330,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 11)),
         Row(children: [
           Expanded(child: _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint)),
-          const SizedBox(width: 5),
+          const SizedBox(width: 3),
           Expanded(child: _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint)),
         ]),
         Align(alignment: Alignment.centerLeft,
@@ -1373,7 +1373,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           const SizedBox(width: 3),
           IconButton(
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
             padding: EdgeInsets.zero,
             tooltip: expanded ? _tr('إخفاء التفاصيل','Masquer les détails','Hide details')
                 : _tr('إظهار التفاصيل','Afficher les détails','Show details'),
@@ -1400,6 +1400,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 Chip(
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
+                  margin: EdgeInsets.zero,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                   backgroundColor: darkMode ? const Color(0xFF302716) : const Color(0xFFFFF0CF),
                   side: BorderSide(color: resultAccent.withOpacity(.45)),
                   label: Text(labels[key] ?? key, style: TextStyle(fontSize: 9, color: primaryText)),
@@ -1408,21 +1410,21 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 ),
             ]),
             if (evaluation.hasFvg)
-              Padding(padding: const EdgeInsets.only(top: 5), child: Text(
+              Padding(padding: const EdgeInsets.only(top: 3), child: Text(
                 'FVG: ' + (evaluation.fvgLow ?? 0).toString() + ' – ' +
                 (evaluation.fvgHigh ?? 0).toString() + '  •  ' +
                 (evaluation.fvgDistance ?? 0).toStringAsFixed(2) + '%',
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(color: resultAccent, fontSize: 10, fontWeight: FontWeight.bold))),
             if (evaluation.rsi14 != null)
-              Padding(padding: const EdgeInsets.only(top: 3), child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
+              Padding(padding: const EdgeInsets.only(top: 2), child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
                 style: TextStyle(color: secondaryText, fontSize: 10))),
             if (evaluation.ema20 != null && evaluation.ema50 != null && evaluation.ema200 != null)
-              Padding(padding: const EdgeInsets.only(top: 3), child: Text('EMA 20 / 50 / 200: ' +
+              Padding(padding: const EdgeInsets.only(top: 2), child: Text('EMA 20 / 50 / 200: ' +
                 evaluation.ema20!.toStringAsFixed(6) + ' / ' + evaluation.ema50!.toStringAsFixed(6) + ' / ' +
                 evaluation.ema200!.toStringAsFixed(6), style: TextStyle(color: secondaryText, fontSize: 9))),
             if (evaluation.volumeRatio > 0)
-              Padding(padding: const EdgeInsets.only(top: 3), child: Text('Volume ratio: ' +
+              Padding(padding: const EdgeInsets.only(top: 2), child: Text('Volume ratio: ' +
                 evaluation.volumeRatio.toStringAsFixed(2) + 'x', style: TextStyle(color: secondaryText, fontSize: 10))),
             if (strategyMode == 'hybrid')
               Padding(padding: const EdgeInsets.only(top: 4), child: Text(
@@ -1440,8 +1442,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final four = obZones4H[coin.symbol];
     final selectedDistance = _distanceForFilter(coin);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-      padding: const EdgeInsets.all(9),
+      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1459,15 +1461,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             backgroundColor: darkMode ? const Color(0xFF3A2B0D) : const Color(0xFFFFE6B0),
             child: Text('${index + 1}', style: const TextStyle(color: Color(0xFFFFB547), fontWeight: FontWeight.bold)),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 5),
           Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: const Color(0xFFFFB547), fontSize: 13),
         ]),
-        const SizedBox(height: 5),
+        const SizedBox(height: 3),
         Row(children: [
           Icon(Icons.bar_chart, color: const Color(0xFFFFB547), size: 18),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           Expanded(child: Text('${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${_compactTradingVolume(coin.volume)}',
             style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 11))),
           Text(
