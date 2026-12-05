@@ -8,6 +8,7 @@ on:
       - feature/home-dashboard-redesign
       - feature/firebase-background-alerts
       - feature/reports-history-search-export
+      - feature/restore-strategies-219
 permissions:
   contents: read
 
