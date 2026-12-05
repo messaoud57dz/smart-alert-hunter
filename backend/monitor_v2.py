@@ -552,6 +552,7 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
     with ThreadPoolExecutor(max_workers=4) as executor:
         for count in executor.map(process_symbol, unique_symbols):
             sent += count
+    return sent
 
 
 def main():
