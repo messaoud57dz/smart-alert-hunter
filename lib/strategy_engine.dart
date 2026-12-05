@@ -70,19 +70,35 @@ class StrategyEngine {
   }
 
   static double? _rsi(List<double> closes, int period) {
-    if (closes.length <= period) return null;
-    var gains = 0.0;
-    var losses = 0.0;
-    for (var i = closes.length - period; i < closes.length; i++) {
+    if (period < 2 || closes.length <= period) return null;
+
+    // Wilder's RSI: seed with the first period's average gain/loss, then
+    // smooth each subsequent candle using (previous * (period - 1) + current) / period.
+    var averageGain = 0.0;
+    var averageLoss = 0.0;
+    for (var i = 1; i <= period; i++) {
       final change = closes[i] - closes[i - 1];
       if (change > 0) {
-        gains += change;
-      } else {
-        losses -= change;
+        averageGain += change;
+      } else if (change < 0) {
+        averageLoss -= change;
       }
     }
-    if (losses == 0) return 100;
-    final relativeStrength = (gains / period) / (losses / period);
+    averageGain /= period;
+    averageLoss /= period;
+
+    for (var i = period + 1; i < closes.length; i++) {
+      final change = closes[i] - closes[i - 1];
+      final gain = change > 0 ? change : 0.0;
+      final loss = change < 0 ? -change : 0.0;
+      averageGain = ((averageGain * (period - 1)) + gain) / period;
+      averageLoss = ((averageLoss * (period - 1)) + loss) / period;
+    }
+
+    if (averageGain == 0 && averageLoss == 0) return 50;
+    if (averageLoss == 0) return 100;
+    if (averageGain == 0) return 0;
+    final relativeStrength = averageGain / averageLoss;
     return 100 - (100 / (1 + relativeStrength));
   }
 
