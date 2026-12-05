@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
 import 'cloud_sync_service.dart';
 import 'ict_ob_algorithm.dart';
+import 'strategy_engine.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier(ThemeMode.dark);
 final ValueNotifier<String> appFontLanguage = ValueNotifier<String>('ar');
@@ -125,12 +126,9 @@ class CoinAnalysisResult {
   final String symbol;
   final ObZone? dailyZone;
   final ObZone? fourHourZone;
+  final StrategyEvaluation? strategyEvaluation;
 
-  CoinAnalysisResult(
-    this.symbol,
-    this.dailyZone,
-    this.fourHourZone,
-  );
+  CoinAnalysisResult(this.symbol, this.dailyZone, this.fourHourZone, {this.strategyEvaluation});
 }
 
 class ScannerPage extends StatefulWidget {
@@ -147,6 +145,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   String appearanceMode = 'system';
   bool continuousObMonitoringEnabled = false;
   final Set<String> enabledAlertSymbols = <String>{};
+  // ICT OB remains enabled by default to preserve the original scanner behavior.
+  final Map<String, bool> strategyEnabled = <String, bool>{
+    'ob1d': true, 'ob4h': true, 'fvg': false, 'ema': false,
+    'rsi': false, 'volume': false, 'liquiditySweep': false, 'mss': false,
+  };
+  final Map<String, Set<String>> strategyTimeframes = <String, Set<String>>{
+    'fvg': <String>{'1h'}, 'ema': <String>{'4h'}, 'rsi': <String>{'1h'},
+    'volume': <String>{'1h'}, 'liquiditySweep': <String>{'1h'}, 'mss': <String>{'1h'},
+  };
+  String strategyMode = 'points'; // points, strict, hybrid
+  int rsiPeriod = 14;
+  double volumeMultiplier = 1.5;
+  final Map<String, StrategyEvaluation> strategyEvaluations = <String, StrategyEvaluation>{};
 
   String _tr(String ar, String fr, String en) =>
       appLanguage == 'fr' ? fr : appLanguage == 'en' ? en : ar;
@@ -247,6 +258,25 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ? WidgetsBinding.instance.platformDispatcher.platformBrightness == Brightness.dark
           : appearanceMode == 'dark';
       continuousObMonitoringEnabled = prefs.getBool('smart_alert_continuous_ob_monitoring') ?? false;
+      for (final key in strategyEnabled.keys.toList()) {
+        strategyEnabled[key] = prefs.getBool('smart_alert_strategy_$key') ?? strategyEnabled[key]!;
+      }
+      strategyMode = prefs.getString('smart_alert_strategy_mode') ?? strategyMode;
+      rsiPeriod = prefs.getInt('smart_alert_rsi_period') ?? rsiPeriod;
+      volumeMultiplier = prefs.getDouble('smart_alert_volume_multiplier') ?? volumeMultiplier;
+      final savedTimeframes = prefs.getString('smart_alert_strategy_timeframes');
+      if (savedTimeframes != null) {
+        try {
+          final decoded = jsonDecode(savedTimeframes) as Map<String, dynamic>;
+          for (final entry in decoded.entries) {
+            if (strategyTimeframes.containsKey(entry.key) && entry.value is List) {
+              strategyTimeframes[entry.key] = (entry.value as List).map((value) => value.toString()).toSet();
+            }
+          }
+        } catch (_) {
+          // Keep safe defaults if an older or malformed setting is found.
+        }
+      }
       enabledAlertSymbols
         ..clear()
         ..addAll((prefs.getStringList('smart_alert_enabled_symbols') ?? <String>[])
@@ -268,8 +298,24 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
+        'strategyEnabled': Map<String, bool>.from(strategyEnabled),
+        'strategyTimeframes': strategyTimeframes.map((key, value) => MapEntry(key, value.toList())),
+        'strategyMode': strategyMode,
       },
     );
+  }
+
+  Future<void> _saveStrategyPreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final entry in strategyEnabled.entries) {
+      await prefs.setBool('smart_alert_strategy_${entry.key}', entry.value);
+    }
+    await prefs.setString('smart_alert_strategy_mode', strategyMode);
+    await prefs.setInt('smart_alert_rsi_period', rsiPeriod);
+    await prefs.setDouble('smart_alert_volume_multiplier', volumeMultiplier);
+    await prefs.setString('smart_alert_strategy_timeframes',
+      jsonEncode(strategyTimeframes.map((key, value) => MapEntry(key, value.toList()))));
+    await _syncCloudSettings();
   }
 
   Future<void> _setLanguage(String value) async {
@@ -380,6 +426,25 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           return MapEntry(symbol, ObZone((z['low'] as num).toDouble(), (z['high'] as num).toDouble(), (z['distance'] as num).toDouble(), breaker: z['breaker'] as bool? ?? false));
         });
       }
+      Map<String, StrategyEvaluation> readStrategyEvaluations() {
+        final source = data['strategyEvaluations'] as Map<String, dynamic>? ?? <String, dynamic>{};
+        return source.map((symbol, value) {
+          final row = value as Map<String, dynamic>;
+          final rawSignals = row['signals'] as Map<String, dynamic>? ?? <String, dynamic>{};
+          return MapEntry(symbol, StrategyEvaluation(
+            signals: rawSignals.map((key, value) => MapEntry(key, value == true)),
+            score: (row['score'] as num?)?.toDouble() ?? 0,
+            fvgLow: (row['fvgLow'] as num?)?.toDouble(),
+            fvgHigh: (row['fvgHigh'] as num?)?.toDouble(),
+            fvgDistance: (row['fvgDistance'] as num?)?.toDouble(),
+            ema20: (row['ema20'] as num?)?.toDouble(),
+            ema50: (row['ema50'] as num?)?.toDouble(),
+            ema200: (row['ema200'] as num?)?.toDouble(),
+            rsi14: (row['rsi14'] as num?)?.toDouble(),
+            volumeRatio: (row['volumeRatio'] as num?)?.toDouble() ?? 0,
+          ));
+        });
+      }
       if (!mounted) return;
       setState(() {
         coins = restoredCoins;
@@ -389,6 +454,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         obZones4H
           ..clear()
           ..addAll(readZones('ob4h'));
+        strategyEvaluations
+          ..clear()
+          ..addAll(readStrategyEvaluations());
         analyzedSymbols
           ..clear()
           ..addAll((data['analyzed'] as List<dynamic>? ?? []).cast<String>());
@@ -418,10 +486,23 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       Map<String, dynamic> writeZones(Map<String, ObZone?> zones) => zones.map((symbol, zone) => MapEntry(symbol, zone == null ? null : {
         'low': zone.low, 'high': zone.high, 'distance': zone.distance, 'breaker': zone.breaker,
       }));
+      Map<String, dynamic> writeStrategyEvaluations() => strategyEvaluations.map((symbol, evaluation) => MapEntry(symbol, {
+        'signals': evaluation.signals,
+        'score': evaluation.score,
+        'fvgLow': evaluation.fvgLow,
+        'fvgHigh': evaluation.fvgHigh,
+        'fvgDistance': evaluation.fvgDistance,
+        'ema20': evaluation.ema20,
+        'ema50': evaluation.ema50,
+        'ema200': evaluation.ema200,
+        'rsi14': evaluation.rsi14,
+        'volumeRatio': evaluation.volumeRatio,
+      }));
       await prefs.setString('smart_alert_hunter_latest_scan', jsonEncode({
         'coins': coins.map((c) => {'symbol': c.symbol, 'price': c.price, 'volume': c.volume}).toList(),
         'ob1d': writeZones(obZones1D),
         'ob4h': writeZones(obZones4H),
+        'strategyEvaluations': writeStrategyEvaluations(),
         'analyzed': analyzedSymbols.toList(),
         'hasAnalysisRun': hasAnalysisRun,
         'lastScanAt': lastScanAt?.toIso8601String(),
@@ -432,6 +513,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
+        'strategyEnabled': Map<String, bool>.from(strategyEnabled),
+        'strategyTimeframes': strategyTimeframes.map((key, value) => MapEntry(key, value.toList())),
+        'strategyMode': strategyMode,
+        'rsiPeriod': rsiPeriod,
+        'volumeMultiplier': volumeMultiplier,
       }));
 
       final history = prefs.getStringList('smart_alert_hunter_scan_history') ?? <String>[];
@@ -441,6 +527,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         'valid1D': obZones1D.values.where(isValidZone).length,
         'valid4H': obZones4H.values.where(isValidZone).length,
         'validCoins': displayedCoins.length,
+        'strategyMode': strategyMode,
+        'strategyEnabled': Map<String, bool>.from(strategyEnabled),
+        'strategySignalCounts': <String, int>{
+          for (final key in strategyEnabled.keys)
+            key: strategyEvaluations.values.where((evaluation) => evaluation.signals[key] == true).length,
+        },
+        'averageScore': displayedCoins.isEmpty ? 0.0 :
+          displayedCoins.map((coin) => strategyEvaluations[coin.symbol]?.score ?? 0).reduce((a, b) => a + b) / displayedCoins.length,
         'coins': displayedCoins.take(100).map((coin) {
           final daily = obZones1D[coin.symbol];
           final four = obZones4H[coin.symbol];
@@ -453,6 +547,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             'volume': coin.volume,
             'ob1d': zoneData(daily),
             'ob4h': zoneData(four),
+            'strategy': strategyEvaluations[coin.symbol] == null ? null : {
+              'signals': strategyEvaluations[coin.symbol]!.signals,
+              'score': strategyEvaluations[coin.symbol]!.score,
+              'fvgLow': strategyEvaluations[coin.symbol]!.fvgLow,
+              'fvgHigh': strategyEvaluations[coin.symbol]!.fvgHigh,
+              'fvgDistance': strategyEvaluations[coin.symbol]!.fvgDistance,
+            },
           };
         }).toList(),
       };
@@ -517,9 +618,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   List<Coin> get alertCoins {
     final query = alertSearch.trim().toUpperCase();
+    final threshold = proximityPercent ?? double.infinity;
     final matches = displayedCoins.where((coin) {
-      final distance = nearestValidDistance(coin.symbol);
-      return distance != null && distance <= 5 &&
+      final distance = nearestValidDistance(coin.symbol) ??
+          strategyEvaluations[coin.symbol]?.fvgDistance;
+      return distance != null && distance <= threshold &&
           (query.isEmpty || coin.symbol.toUpperCase().contains(query));
     }).toList();
     matches.sort((a, b) =>
@@ -545,6 +648,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   double? _distanceForFilter(Coin coin) {
+    final active = _activeStrategyFlags();
+    final hasOb = active['ob1d'] == true || active['ob4h'] == true;
     final daily = obZones1D[coin.symbol];
     final four = obZones4H[coin.symbol];
     if (resultFilter == '1d') return isValidZone(daily) ? daily!.distance : null;
@@ -553,10 +658,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       if (!isValidZone(daily) || !isValidZone(four)) return null;
       return (daily!.distance + four!.distance) / 2;
     }
-    return nearestValidDistance(coin.symbol);
+    if (hasOb) return nearestValidDistance(coin.symbol) ?? strategyEvaluations[coin.symbol]?.fvgDistance;
+    return strategyEvaluations[coin.symbol]?.fvgDistance;
   }
 
   List<Coin> get filteredCoins {
+    final active = _activeStrategyFlags();
+    final hasOb = active['ob1d'] == true || active['ob4h'] == true;
+    if (!hasOb || resultFilter == 'all') return List<Coin>.from(displayedCoins);
     final result = displayedCoins.where((coin) {
       final daily = isValidZone(obZones1D[coin.symbol]);
       final four = isValidZone(obZones4H[coin.symbol]);
@@ -637,31 +746,43 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   // عرض العملات الصالحة فقط بعد التحليل
   // وترتيبها من الأقرب إلى الأبعد
   List<Coin> get displayedCoins {
-    if (!hasAnalysisRun) {
-      return List<Coin>.from(coins);
-    }
+    if (!hasAnalysisRun) return List<Coin>.from(coins);
+    final active = _activeStrategyFlags();
+    final anyActive = active.values.any((value) => value);
+    if (!anyActive) return <Coin>[];
+
+    final hasOptional = active.entries.any((entry) =>
+      entry.key != 'ob1d' && entry.key != 'ob4h' && entry.value);
 
     final result = coins.where((coin) {
-      if (isStablecoinSymbol(coin.symbol)) return false;
-      if (!analyzedSymbols.contains(coin.symbol)) return false;
-      final daily = isValidZone(obZones1D[coin.symbol]);
-      final fourHour = isValidZone(obZones4H[coin.symbol]);
-      if (!daily && !fourHour) return false;
-      // لا نُسقط العملات البعيدة من صفحة النتائج؛ شرط الاقتراب للتنبيه
-      // وليس لتقليص قائمة العملات التي لديها OB صالح.
-      return true;
+      if (isStablecoinSymbol(coin.symbol) || !analyzedSymbols.contains(coin.symbol)) return false;
+      final evaluation = strategyEvaluations[coin.symbol];
+      if (evaluation == null) return false;
+      if (strategyMode == 'strict') {
+        return StrategyEngine.passesMode(evaluation.signals, active, 'strict');
+      }
+      if (!hasOptional) {
+        // Keep the legacy ICT OB result rule unchanged when no optional
+        // indicator is selected.
+        return (active['ob1d'] == true && isValidZone(obZones1D[coin.symbol])) ||
+            (active['ob4h'] == true && isValidZone(obZones4H[coin.symbol]));
+      }
+      return active.entries.any((entry) =>
+        entry.value && evaluation.signals[entry.key] == true);
     }).toList();
 
     result.sort((a, b) {
-      final distanceA =
-          nearestValidDistance(a.symbol) ?? double.infinity;
-
-      final distanceB =
-          nearestValidDistance(b.symbol) ?? double.infinity;
-
+      if (hasOptional) {
+        final scoreCompare = (strategyEvaluations[b.symbol]?.score ?? 0)
+            .compareTo(strategyEvaluations[a.symbol]?.score ?? 0);
+        if (scoreCompare != 0) return scoreCompare;
+      }
+      final distanceA = nearestValidDistance(a.symbol) ??
+          strategyEvaluations[a.symbol]?.fvgDistance ?? double.infinity;
+      final distanceB = nearestValidDistance(b.symbol) ??
+          strategyEvaluations[b.symbol]?.fvgDistance ?? double.infinity;
       return distanceA.compareTo(distanceB);
     });
-
     return result;
   }
 
@@ -679,7 +800,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     setState(() { loading = true; status = _tr('جارٍ الاتصال بـ Binance...','Connexion à Binance...','Connecting to Binance...'); });
 
     try {
-      // Load Binance's live exchange catalogue first. Never infer tradability
+// Load Binance's live exchange catalogue first. Never infer tradability
       // from ticker presence alone: delisted and non-Spot symbols can linger
       // in cached/user-selected data.
       final exchangeResponse = await http.get(
@@ -734,7 +855,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       }
 
       final response = await http.get(
-        Uri.parse('https://api.binance.com/api/v3/ticker/24hr'),
+        Uri.parse(
+          'https://api.binance.com/api/v3/ticker/24hr',
+        ),
       ).timeout(const Duration(seconds: 20));
 
       if (response.statusCode != 200) {
@@ -754,8 +877,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
         final symbol = row['symbol']?.toString() ?? '';
 
-        if (!allowedSpotUsdtSymbols.contains(symbol) ||
-            isStablecoinSymbol(symbol)) continue;
+        if (!allowedSpotUsdtSymbols.contains(symbol) || isStablecoinSymbol(symbol)) continue;
 
         final price = double.tryParse(
               row['lastPrice']?.toString() ?? '',
@@ -790,6 +912,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         hasAnalysisRun = false;
         obZones1D.clear();
         obZones4H.clear();
+        strategyEvaluations.clear();
         analyzedSymbols.clear();
         coins = found;
         status =
@@ -889,78 +1012,174 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   // تحليل 1D و4H
   // =====================================================
 
+  Map<String, bool> _activeStrategyFlags() {
+    // The per-strategy switches are authoritative. The legacy timeframe
+    // selector updates these switches, but never silently overrides them.
+    return Map<String, bool>.from(strategyEnabled);
+  }
+
+  double _scoreStrategySignals(Map<String, bool> signals, Map<String, bool> active) {
+    var available = 0.0;
+    var earned = 0.0;
+    for (final entry in StrategyEngine.weights.entries) {
+      if (active[entry.key] == true) {
+        available += entry.value;
+        if (signals[entry.key] == true) earned += entry.value;
+      }
+    }
+    return available == 0 ? 0 : (earned / available) * 100;
+  }
+
+  Future<List<StrategyBar>> _loadStrategyBars(Coin coin, String interval) async {
+    try {
+      final uri = Uri.https('api.binance.com', '/api/v3/klines', {
+        'symbol': coin.symbol, 'interval': interval, 'limit': '$candleLimit',
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return <StrategyBar>[];
+      final rows = jsonDecode(response.body) as List<dynamic>;
+      // Exclude Binance's currently forming candle from optional confirmations.
+      final closedRows = rows.length > 1 ? rows.take(rows.length - 1) : rows;
+      return closedRows.map((row) => StrategyBar(
+        open: double.tryParse(row[1].toString()) ?? 0,
+        high: double.tryParse(row[2].toString()) ?? 0,
+        low: double.tryParse(row[3].toString()) ?? 0,
+        close: double.tryParse(row[4].toString()) ?? 0,
+        volume: double.tryParse(row[5].toString()) ?? 0,
+      )).where((bar) => bar.open > 0 && bar.high > 0 && bar.low > 0 && bar.close > 0).toList();
+    } catch (_) {
+      return <StrategyBar>[];
+    }
+  }
+
+  Future<CoinAnalysisResult> _analyzeCoinWithStrategies(Coin coin) async {
+    final active = _activeStrategyFlags();
+    final zones = await Future.wait<ObZone?>([
+      active['ob1d'] == true ? analyzeCoin(coin, '1d') : Future.value(null),
+      active['ob4h'] == true ? analyzeCoin(coin, '4h') : Future.value(null),
+    ]);
+    final daily = zones[0];
+    final fourHour = zones[1];
+    final signals = <String, bool>{for (final key in active.keys) key: false};
+    if (active['ob1d'] == true) signals['ob1d'] = isValidZone(daily);
+    if (active['ob4h'] == true) signals['ob4h'] = isValidZone(fourHour);
+
+    final optionalKeys = active.keys.where((key) =>
+      key != 'ob1d' && key != 'ob4h' && active[key] == true).toList();
+    final selectedFrames = <String>{};
+    for (final key in optionalKeys) {
+      selectedFrames.addAll(strategyTimeframes[key] ?? <String>{'1h'});
+    }
+
+    double? fvgLow;
+    double? fvgHigh;
+    double? fvgDistance;
+    double? ema20;
+    double? ema50;
+    double? ema200;
+    double? rsi14;
+    var volumeRatio = 0.0;
+
+    final frameResults = await Future.wait(selectedFrames.map((frame) async {
+      final frameKeys = <String, bool>{
+        for (final key in optionalKeys)
+          if ((strategyTimeframes[key] ?? <String>{'1h'}).contains(frame)) key: true,
+      };
+      if (frameKeys.isEmpty) return null;
+      final bars = await _loadStrategyBars(coin, frame);
+      if (bars.isEmpty) return null;
+      final evaluation = StrategyEngine.evaluate(
+        bars, currentPrice: coin.price, enabled: frameKeys,
+        rsiPeriod: rsiPeriod, volumeMultiplier: volumeMultiplier,
+      );
+      return MapEntry<String, StrategyEvaluation>(frame, evaluation);
+    }));
+
+    for (final item in frameResults) {
+      if (item == null) continue;
+      final evaluation = item.value;
+      for (final key in optionalKeys) {
+        if (evaluation.signals[key] == true) signals[key] = true;
+      }
+      if (evaluation.hasFvg &&
+          (fvgDistance == null || (evaluation.fvgDistance ?? 999) < fvgDistance)) {
+        fvgLow = evaluation.fvgLow;
+        fvgHigh = evaluation.fvgHigh;
+        fvgDistance = evaluation.fvgDistance;
+      }
+      ema20 ??= evaluation.ema20;
+      ema50 ??= evaluation.ema50;
+      ema200 ??= evaluation.ema200;
+      rsi14 ??= evaluation.rsi14;
+      if (evaluation.volumeRatio > volumeRatio) volumeRatio = evaluation.volumeRatio;
+    }
+
+    final result = StrategyEvaluation(
+      signals: signals,
+      score: _scoreStrategySignals(signals, active),
+      fvgLow: fvgLow, fvgHigh: fvgHigh, fvgDistance: fvgDistance,
+      ema20: ema20, ema50: ema50, ema200: ema200,
+      rsi14: rsi14, volumeRatio: volumeRatio,
+    );
+    return CoinAnalysisResult(coin.symbol, daily, fourHour, strategyEvaluation: result);
+  }
+
   Future<void> analyzeOrderBlocks() async {
     if (coins.isEmpty || analyzing || _stopRequested) return;
+    final active = _activeStrategyFlags();
+    if (!active.values.any((value) => value)) {
+      setState(() {
+        hasAnalysisRun = true;
+        strategyEvaluations.clear();
+        obZones1D.clear();
+        obZones4H.clear();
+        analyzedSymbols.clear();
+        status = _tr('فعّل استراتيجية واحدة على الأقل لبدء التحليل','Activez au moins une stratégie pour lancer l’analyse','Enable at least one strategy to start analysis');
+      });
+      return;
+    }
 
     setState(() {
       analyzing = true;
       hasAnalysisRun = true;
-
       obZones1D.clear();
       obZones4H.clear();
+      strategyEvaluations.clear();
       analyzedSymbols.clear();
-
-      status =
-          _tr('جارٍ تحليل ICT Order Blocks على 1D و4H...','Analyse des ICT Order Blocks sur 1D et 4H...','Analyzing ICT Order Blocks on 1D and 4H...');
+      status = _tr('جارٍ تحليل الاستراتيجيات المحددة...','Analyse des stratégies sélectionnées...','Analyzing selected strategies...');
     });
 
     try {
       const batchSize = 3;
-
       for (int i = 0; i < coins.length; i += batchSize) {
         if (_stopRequested) break;
-        final end = (i + batchSize < coins.length)
-            ? i + batchSize
-            : coins.length;
-
+        final end = (i + batchSize < coins.length) ? i + batchSize : coins.length;
         final batch = coins.sublist(i, end);
-
-        final results =
-            await Future.wait<CoinAnalysisResult>(
-          batch.map((coin) async {
-            final zones = await Future.wait<ObZone?>([
-              analysisMode == '4h' ? Future.value(null) : analyzeCoin(coin, '1d'),
-              analysisMode == '1d' ? Future.value(null) : analyzeCoin(coin, '4h'),
-            ]);
-
-            return CoinAnalysisResult(
-              coin.symbol,
-              zones[0],
-              zones[1],
-            );
-          }),
-        );
-
+        final results = await Future.wait<CoinAnalysisResult>(batch.map(_analyzeCoinWithStrategies));
         if (!mounted || _stopRequested) break;
 
         setState(() {
           for (final result in results) {
-            obZones1D[result.symbol] =
-                result.dailyZone;
-
-            obZones4H[result.symbol] =
-                result.fourHourZone;
-
+            obZones1D[result.symbol] = result.dailyZone;
+            obZones4H[result.symbol] = result.fourHourZone;
+            if (result.strategyEvaluation != null) {
+              strategyEvaluations[result.symbol] = result.strategyEvaluation!;
+            }
             analyzedSymbols.add(result.symbol);
           }
-
-          final valid1D = obZones1D.values
-              .where(isValidZone)
-              .length;
-
-          final valid4H = obZones4H.values
-              .where(isValidZone)
-              .length;
-
+          final valid1D = obZones1D.values.where(isValidZone).length;
+          final valid4H = obZones4H.values.where(isValidZone).length;
           final validCoins = displayedCoins.length;
-
-          status = _tr('تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | العملات الصالحة: $validCoins','${analyzedSymbols.length} sur ${coins.length} paires analysées | ICT OB 1D : $valid1D | ICT OB 4H : $valid4H | Paires valides : $validCoins','Analyzed ${analyzedSymbols.length} of ${coins.length} pairs | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | Valid pairs: $validCoins');
+          final fvgCount = strategyEvaluations.values.where((item) => item.signals['fvg'] == true).length;
+          status = _tr(
+            'تم تحليل ' + analyzedSymbols.length.toString() + ' من ' + coins.length.toString() + ' زوجاً | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | النتائج: ' + validCoins.toString(),
+            analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' paires | OB 1D : ' + valid1D.toString() + ' | OB 4H : ' + valid4H.toString() + ' | FVG : ' + fvgCount.toString() + ' | Résultats : ' + validCoins.toString(),
+            'Analyzed ' + analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' pairs | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | Results: ' + validCoins.toString(),
+          );
         });
       }
     } catch (e) {
-      if (!mounted) return;
-      if (_stopRequested) return;
-
+      if (!mounted || _stopRequested) return;
       setState(() {
         status = _tr('تعذر التحليل: $e','Échec de l’analyse : $e','Analysis failed: $e');
       });
@@ -968,13 +1187,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           analyzing = false;
-
           if (_stopRequested) {
-            status = _tr('تم إيقاف الفحص عند ${analyzedSymbols.length} من ${coins.length} زوجاً','Analyse arrêtée à ${analyzedSymbols.length} sur ${coins.length} paires','Scan stopped at ${analyzedSymbols.length} of ${coins.length} pairs');
+            status = _tr('تم إيقاف الفحص عند ' + analyzedSymbols.length.toString() + ' من ' + coins.length.toString() + ' زوجاً','Analyse arrêtée à ' + analyzedSymbols.length.toString() + ' sur ' + coins.length.toString() + ' paires','Scan stopped at ' + analyzedSymbols.length.toString() + ' of ' + coins.length.toString() + ' pairs');
           } else {
             status += displayedCoins.isEmpty
-                ? _tr(' | لا توجد عملات لديها OB صالح',' | Aucune paire avec OB valide',' | No pairs have a valid OB')
-                : _tr(' | الترتيب من الأقرب إلى الأبعد',' | Tri de la plus proche à la plus éloignée',' | Sorted nearest to farthest');
+              ? _tr(' | لا توجد نتائج مطابقة للاستراتيجيات المفعلة',' | Aucun résultat pour les stratégies activées',' | No matches for enabled strategies')
+              : _tr(' | تم ترتيب النتائج حسب قوة الإشارات والمسافة',' | Résultats classés par force du signal et distance',' | Results ranked by signal strength and distance');
           }
         });
         if (!_stopRequested) {
@@ -1083,7 +1301,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final pairs = pairMode == 'all' ? _tr('جميع الأزواج','Toutes les paires','All pairs') : pairMode == 'custom' ? customSymbol : _tr('أزواج USDT','Paires USDT','USDT pairs');
     final timeframe = analysisMode == 'both' ? '1D + 4H' : analysisMode.toUpperCase();
     final target = proximityTarget == '1d' ? _tr('OB يومي 1D','OB journalier 1D','Daily OB 1D') : proximityTarget == '4h' ? _tr('OB أربع ساعات 4H','OB 4 heures 4H','4-hour OB 4H') : _tr('إحدى المنطقتين 1D أو 4H','L’une des deux zones 1D ou 4H','Either 1D or 4H zone');
-    return '$pairs  •  ${_tr('السعر','Prix','Price')} ≤ ${_priceText(maxPrice)}  •  ${_tr('الحجم','Volume','Volume')} ≥ ${_volumeText(minVolume)}  •  $timeframe  •  ${_tr('الاقتراب','Proximité','Proximity')} ${proximityPercent == null ? _tr('بدون شرط','Sans condition','No condition') : '≤ ${proximityPercent}%'} ${_tr('من','de','from')} $target';
+    final active = _activeStrategyFlags();
+    const labels = <String, String>{'ob1d':'OB 1D','ob4h':'OB 4H','fvg':'FVG','ema':'EMA','rsi':'RSI','volume':'Volume','liquiditySweep':'Sweep','mss':'MSS'};
+    final selected = active.entries.where((entry) => entry.value).map((entry) => labels[entry.key] ?? entry.key).join(' + ');
+    final modeLabel = strategyMode == 'strict' ? 'Strict' : strategyMode == 'hybrid' ? 'Hybrid' : 'Points';
+    return '$pairs  •  ${_tr('السعر','Prix','Price')} ≤ ${_priceText(maxPrice)}  •  ${_tr('الحجم','Volume','Volume')} ≥ ${_volumeText(minVolume)}  •  $timeframe  •  $selected ($modeLabel)  •  ${_tr('الاقتراب','Proximity','Proximity')} ${proximityPercent == null ? _tr('بدون شرط','Sans condition','No condition') : '≤ ${proximityPercent}%'} ${_tr('من','de','from')} $target';
   }
 
   Future<void> _copy(String value) async {
@@ -1172,6 +1394,97 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _strategySummary(Coin coin) {
+    final evaluation = strategyEvaluations[coin.symbol];
+    if (evaluation == null) return const SizedBox.shrink();
+    final active = _activeStrategyFlags();
+    const labels = <String, String>{
+      'ob1d': 'ICT OB 1D', 'ob4h': 'ICT OB 4H', 'fvg': 'FVG',
+      'ema': 'EMA', 'rsi': 'RSI', 'volume': 'Volume',
+      'liquiditySweep': 'Liquidity Sweep', 'mss': 'MSS',
+    };
+    final activeKeys = active.keys.where((key) => active[key] == true).toList();
+    final allConfirmed = StrategyEngine.passesAllEnabled(evaluation.signals, active);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: darkMode ? const Color(0xFF062616) : const Color(0xFFE3EEE5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: conditionAccent.withOpacity(.45)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(
+            _tr('قوة الإشارات','Force des signaux','Signal strength'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11),
+          )),
+          Text(evaluation.score.toStringAsFixed(0) + '/100',
+            style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+          if (strategyMode == 'hybrid') ...[
+            const SizedBox(width: 6),
+            Icon(allConfirmed ? Icons.verified_rounded : Icons.info_outline,
+              color: allConfirmed ? conditionAccent : secondaryText, size: 16),
+          ],
+        ]),
+        const SizedBox(height: 5),
+        Wrap(spacing: 5, runSpacing: 5, children: [
+          for (final key in activeKeys)
+            Chip(
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              label: Text(labels[key] ?? key, style: const TextStyle(fontSize: 9)),
+              avatar: Icon(evaluation.signals[key] == true ? Icons.check_circle : Icons.radio_button_unchecked,
+                size: 13, color: evaluation.signals[key] == true ? conditionAccent : secondaryText),
+            ),
+        ]),
+        if (evaluation.hasFvg)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Text(
+              'FVG: ' + (evaluation.fvgLow ?? 0).toString() + ' – ' +
+              (evaluation.fvgHigh ?? 0).toString() + '  •  ' +
+              (evaluation.fvgDistance ?? 0).toStringAsFixed(2) + '%',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(color: conditionAccent, fontSize: 10, fontWeight: FontWeight.bold),
+            ),
+          ),
+        if (evaluation.rsi14 != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
+              style: TextStyle(color: secondaryText, fontSize: 10)),
+          ),
+        if (evaluation.ema20 != null && evaluation.ema50 != null && evaluation.ema200 != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('EMA 20 / 50 / 200: ' +
+              evaluation.ema20!.toStringAsFixed(6) + ' / ' +
+              evaluation.ema50!.toStringAsFixed(6) + ' / ' +
+              evaluation.ema200!.toStringAsFixed(6),
+              style: TextStyle(color: secondaryText, fontSize: 9)),
+          ),
+        if (evaluation.volumeRatio > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text('Volume ratio: ' + evaluation.volumeRatio.toStringAsFixed(2) + 'x',
+              style: TextStyle(color: secondaryText, fontSize: 10)),
+          ),
+        if (strategyMode == 'hybrid')
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              allConfirmed
+                ? _tr('تأكيد جميع الشروط المفعلة','Toutes les conditions actives sont confirmées','All enabled conditions confirmed')
+                : _tr('بعض الشروط المفعلة لم تؤكد بعد','Certaines conditions actives ne sont pas confirmées','Some enabled conditions are not confirmed'),
+              style: TextStyle(color: allConfirmed ? conditionAccent : secondaryText, fontSize: 10),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _coinCard(Coin coin, int index) {
     final daily = obZones1D[coin.symbol];
     final four = obZones4H[coin.symbol];
@@ -1217,6 +1530,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         ]),
         _zoneCard('1D', daily, const Color(0xFFFF3030)),
         _zoneCard('4H', four, const Color(0xFF168BE8)),
+        _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
             padding: const EdgeInsets.only(top: 5),
@@ -1237,6 +1551,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final customVolumeController = TextEditingController(text: minVolume?.toStringAsFixed(0) ?? '');
     final symbolController = TextEditingController(text: customSymbol);
     final customDistanceController = TextEditingController(text: proximityPercent?.toString() ?? '');
+    final rsiPeriodController = TextEditingController(text: rsiPeriod.toString());
+    final volumeMultiplierController = TextEditingController(text: volumeMultiplier.toString());
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1300,11 +1616,145 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('قيمة مخصصة — حد أدنى USDT','Valeur personnalisée — minimum USDT','Custom value — minimum USDT'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
-                choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
-                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; }),
-                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
+                choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) { analysisMode=v; strategyEnabled['ob1d']=true; strategyEnabled['ob4h']=true; }),
+                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; strategyEnabled['ob1d']=true; strategyEnabled['ob4h']=false; proximityTarget='1d'; }),
+                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; strategyEnabled['ob1d']=false; strategyEnabled['ob4h']=true; proximityTarget='4h'; }),
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text(_tr('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.','L’analyse journalière utilise le Bullish OB le plus récent selon l’algorithme ICT actuel et exclut les zones invalidées.','Daily analysis uses the latest Bullish OB under the current ICT algorithm and excludes invalidated zones.'), style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
               ]), Icons.show_chart),
+              section('7. الاستراتيجيات والمؤشرات', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(_tr('إعدادات جاهزة','Profils rapides','Quick presets'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+                Wrap(spacing: 6, runSpacing: 5, children: [
+                  for (final preset in <(String, String)>[
+                    ('ict', 'ICT OB'), ('fvg', 'FVG only'), ('combo', 'ICT + FVG + MSS'), ('all', _tr('الكل','Tout','All')),
+                  ])
+                    ChoiceChip(
+                      label: Text(preset.$2),
+                      selected: false,
+                      onSelected: (_) {
+                        setSheet(() {
+                          for (final key in strategyEnabled.keys.toList()) {
+                            strategyEnabled[key] = false;
+                          }
+                          if (preset.$1 == 'ict') {
+                            strategyEnabled['ob1d'] = true;
+                            strategyEnabled['ob4h'] = true;
+                          } else if (preset.$1 == 'fvg') {
+                            strategyEnabled['fvg'] = true;
+                          } else if (preset.$1 == 'combo') {
+                            strategyEnabled['ob1d'] = true;
+                            strategyEnabled['ob4h'] = true;
+                            strategyEnabled['fvg'] = true;
+                            strategyEnabled['mss'] = true;
+                          } else {
+                            for (final key in strategyEnabled.keys.toList()) {
+                              strategyEnabled[key] = true;
+                            }
+                          }
+                        });
+                      },
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  OutlinedButton.icon(
+                    onPressed: () { setSheet(() { for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = true; } }); },
+                    icon: const Icon(Icons.done_all), label: Text(_tr('تفعيل الكل','Tout activer','Enable all')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () { setSheet(() { for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = false; } }); },
+                    icon: const Icon(Icons.remove_done), label: Text(_tr('إيقاف الكل','Tout désactiver','Disable all')),
+                  ),
+                ]),
+                SwitchListTile(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text('ICT Bullish OB 1D', style: TextStyle(color: primaryText)),
+                  value: strategyEnabled['ob1d'] ?? true,
+                  onChanged: (value) { setSheet(() => strategyEnabled['ob1d'] = value); },
+                ),
+                SwitchListTile(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text('ICT Bullish OB 4H', style: TextStyle(color: primaryText)),
+                  value: strategyEnabled['ob4h'] ?? true,
+                  onChanged: (value) { setSheet(() => strategyEnabled['ob4h'] = value); },
+                ),
+                const Divider(),
+                for (final item in <(String, String)>[
+                  ('fvg', 'Fair Value Gap (FVG)'),
+                  ('ema', 'EMA 20 / 50 / 200'),
+                  ('rsi', 'RSI 14'),
+                  ('volume', _tr('تحليل حجم التداول','Analyse du volume','Volume analysis')),
+                  ('liquiditySweep', 'Liquidity Sweep'),
+                  ('mss', 'Market Structure Shift (MSS)'),
+                ]) ...[
+                  SwitchListTile(
+                    dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                    title: Text(item.$2, style: TextStyle(color: primaryText)),
+                    value: strategyEnabled[item.$1] ?? false,
+                    onChanged: (value) { setSheet(() => strategyEnabled[item.$1] = value); },
+                  ),
+                  if (strategyTimeframes.containsKey(item.$1))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(spacing: 6, runSpacing: 4, children: [
+                        for (final frame in <String>['15m', '1h', '4h', '1d'])
+                          FilterChip(
+                            label: Text(frame.toUpperCase()),
+                            selected: strategyTimeframes[item.$1]!.contains(frame),
+                            onSelected: (selected) {
+                              setSheet(() {
+                                final frames = strategyTimeframes[item.$1]!;
+                                if (selected) { frames.add(frame); } else { frames.remove(frame); }
+                                if (frames.isEmpty) frames.add('1h');
+                              });
+                            },
+                          ),
+                      ]),
+                    ),
+                ],
+                const Divider(),
+                Text(_tr('طريقة تقييم النتائج','Méthode d’évaluation','Result evaluation mode'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+                RadioListTile<String>(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text(_tr('نظام النقاط','Système de points','Points system'), style: TextStyle(color: primaryText)),
+                  subtitle: Text(_tr('يعرض المرشحين ويرتبهم حسب قوة الإشارات','Affiche et classe selon la force des signaux','Show candidates ranked by signal strength'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                  value: 'points', groupValue: strategyMode,
+                  onChanged: (value) { if (value != null) setSheet(() => strategyMode = value); },
+                ),
+                RadioListTile<String>(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text(_tr('الشروط الإلزامية','Conditions obligatoires','Mandatory conditions'), style: TextStyle(color: primaryText)),
+                  subtitle: Text(_tr('لا تظهر العملة إلا إذا أكدت كل الاستراتيجيات المفعلة','N’affiche que si toutes les stratégies actives confirment','Show only when every enabled strategy confirms'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                  value: 'strict', groupValue: strategyMode,
+                  onChanged: (value) { if (value != null) setSheet(() => strategyMode = value); },
+                ),
+                RadioListTile<String>(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text(_tr('النظام المزدوج','Système double','Hybrid mode'), style: TextStyle(color: primaryText)),
+                  subtitle: Text(_tr('يعرض الجميع ويحدد بوضوح العملات المطابقة لكل الشروط','Affiche tout et distingue les confirmations complètes','Show all and mark candidates passing every enabled check'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                  value: 'hybrid', groupValue: strategyMode,
+                  onChanged: (value) { if (value != null) setSheet(() => strategyMode = value); },
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_tr('عند إيقاف ICT OB وتشغيل FVG وحده، يبحث الفحص عن فجوات FVG دون اشتراط وجود منطقة OB.','Si ICT OB est désactivé et FVG activé seul, l’analyse recherche les FVG sans exiger une zone OB.','With ICT OB off and FVG on by itself, the scanner searches FVGs without requiring an OB zone.'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                ),
+                const Divider(),
+                Text(_tr('إعدادات المؤشرات','Paramètres des indicateurs','Indicator parameters'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+                TextField(
+                  controller: rsiPeriodController,
+                  keyboardType: TextInputType.number,
+                  style: TextStyle(color: primaryText),
+                  decoration: InputDecoration(labelText: 'RSI Period (2–50)', labelStyle: TextStyle(color: secondaryText)),
+                  onChanged: (value) { final number = int.tryParse(value); if (number != null && number >= 2 && number <= 50) rsiPeriod = number; },
+                ),
+                TextField(
+                  controller: volumeMultiplierController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: TextStyle(color: primaryText),
+                  decoration: InputDecoration(labelText: _tr('مضاعف حجم التداول (مثال 1.5)','Multiplicateur de volume (ex. 1,5)','Volume multiplier (e.g. 1.5)'), labelStyle: TextStyle(color: secondaryText)),
+                  onChanged: (value) { final number = double.tryParse(value); if (number != null && number >= 1 && number <= 10) volumeMultiplier = number; },
+                ),
+              ]), Icons.auto_graph),
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
                   choice(p == null ? 'بدون شرط اقتراب' : _tr('مسافة ${p.toStringAsFixed(0)}% أو أقل','Distance de ${p.toStringAsFixed(0)}% ou moins','${p.toStringAsFixed(0)}% distance or less'), p, proximityPercent, (v) => proximityPercent=v),
@@ -1318,13 +1768,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = key == 'ob1d' || key == 'ob4h'; } strategyMode='points'; rsiPeriod=14; volumeMultiplier=1.5; rsiPeriodController.text='14'; volumeMultiplierController.text='1.5'; strategyTimeframes['fvg'] = <String>{'1h'}; strategyTimeframes['ema'] = <String>{'4h'}; strategyTimeframes['rsi'] = <String>{'1h'}; strategyTimeframes['volume'] = <String>{'1h'}; strategyTimeframes['liquiditySweep'] = <String>{'1h'}; strategyTimeframes['mss'] = <String>{'1h'}; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: conditionAccent, side: const BorderSide(color: conditionAccent)),
               )),
               const SizedBox(width: 8),
               Expanded(child: ElevatedButton.icon(
-                onPressed: () { setState(() {}); Navigator.pop(sheetContext); },
+                onPressed: () async { setState(() {}); await _saveStrategyPreferences(); if (sheetContext.mounted) Navigator.pop(sheetContext); },
                 icon: const Icon(Icons.check), label: Text(_tr('اعتماد الشروط','Appliquer les conditions','Apply conditions')),
                 style: ElevatedButton.styleFrom(backgroundColor: conditionAccent, foregroundColor: Colors.black),
               )),
@@ -1332,7 +1782,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ]),
         ));
       }),
-    ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); });
+    ).whenComplete(() { customPriceController.dispose(); customVolumeController.dispose(); symbolController.dispose(); customDistanceController.dispose(); rsiPeriodController.dispose(); volumeMultiplierController.dispose(); });
   }
 
 
@@ -1994,6 +2444,60 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     ]));
   }
 
+  Widget _strategyHistoryPanel() {
+    if (scanHistory.isEmpty) return const SizedBox.shrink();
+    final latest = scanHistory.first;
+    final previous = scanHistory.length > 1 ? scanHistory[1] : null;
+    final counts = Map<String, dynamic>.from(
+      latest['strategySignalCounts'] as Map? ?? <String, dynamic>{},
+    );
+    const labels = <String, String>{
+      'ob1d': 'ICT OB 1D', 'ob4h': 'ICT OB 4H', 'fvg': 'FVG',
+      'ema': 'EMA', 'rsi': 'RSI', 'volume': 'Volume',
+      'liquiditySweep': 'Liquidity Sweep', 'mss': 'MSS',
+    };
+    final latestScore = (latest['averageScore'] as num?)?.toDouble() ?? 0;
+    final previousScore = (previous?['averageScore'] as num?)?.toDouble();
+    return panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.insights_rounded, color: conditionAccent),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          _tr('أداء إشارات الاستراتيجيات','Activité des signaux','Strategy signal activity'),
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold),
+        )),
+      ]),
+      const SizedBox(height: 7),
+      Text(
+        _tr('متوسط نقاط آخر فحص: ','Score moyen du dernier scan : ','Latest scan average score: ') +
+        latestScore.toStringAsFixed(1) + '/100',
+        style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold),
+      ),
+      if (previousScore != null)
+        Text(
+          _tr('الفحص السابق: ','Scan précédent : ','Previous scan: ') +
+          previousScore.toStringAsFixed(1) + '/100',
+          style: TextStyle(color: secondaryText, fontSize: 11),
+        ),
+      const SizedBox(height: 6),
+      for (final entry in counts.entries)
+        if ((entry.value as num?)?.toInt() != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              Expanded(child: Text(labels[entry.key] ?? entry.key, style: TextStyle(color: secondaryText, fontSize: 11))),
+              Text((entry.value as num).toInt().toString(),
+                style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11)),
+            ]),
+          ),
+      const SizedBox(height: 5),
+      Text(
+        _tr('هذه أعداد إشارات ودرجات الفحص، وليست نسب نجاح أو أرباحاً تاريخية.','Ces chiffres représentent l’activité des signaux, pas un taux de réussite ni des profits historiques.','These are signal counts and scan scores, not historical win rates or profits.'),
+        style: TextStyle(color: secondaryText, fontSize: 10),
+      ),
+    ]));
+  }
+
   Widget reportsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
     _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
@@ -2043,6 +2547,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       _scanComparisonPanel(),
     ])),
+    _strategyHistoryPanel(),
     panel(Row(children: [
       Expanded(child: _reportMetric(_tr('الأزواج المفحوصة','Paires analysées','Pairs scanned'), coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
