@@ -40,6 +40,55 @@ void main() {
     expect(StrategyEngine.passesMode(result.signals, const {}, 'strict'), isTrue);
   });
 
+  test('RSI uses Wilder smoothing and detects a rising oversold reading', () {
+    final closes = <double>[
+      ...List<double>.generate(15, (index) => 100 - index.toDouble()),
+      87,
+    ];
+    final bars = <StrategyBar>[];
+    for (var i = 0; i < closes.length; i++) {
+      final open = i == 0 ? closes[i] : closes[i - 1];
+      final close = closes[i];
+      bars.add(StrategyBar(
+        open: open,
+        high: (open > close ? open : close) + 0.2,
+        low: (open < close ? open : close) - 0.2,
+        close: close,
+        volume: 100,
+      ));
+    }
+
+    final result = StrategyEngine.evaluate(
+      bars,
+      currentPrice: 87,
+      enabled: const <String, bool>{'rsi': true},
+      rsiPeriod: 14,
+    );
+
+    expect(result.rsi14, closeTo(7.14, 0.02));
+    expect(result.signals['rsi'], isTrue);
+    expect(result.score, 100);
+  });
+
+  test('flat market produces neutral RSI instead of an overbought reading', () {
+    final bars = List<StrategyBar>.generate(
+      16,
+      (_) => const StrategyBar(
+        open: 10, high: 10.2, low: 9.8, close: 10, volume: 100,
+      ),
+    );
+
+    final result = StrategyEngine.evaluate(
+      bars,
+      currentPrice: 10,
+      enabled: const <String, bool>{'rsi': true},
+      rsiPeriod: 14,
+    );
+
+    expect(result.rsi14, 50);
+    expect(result.signals['rsi'], isFalse);
+  });
+
   test('strict mode requires every enabled strategy, points mode keeps candidate', () {
     const signals = <String, bool>{'fvg': true, 'ema': false};
     const enabled = <String, bool>{'fvg': true, 'ema': true};
