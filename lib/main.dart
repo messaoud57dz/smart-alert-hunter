@@ -126,12 +126,9 @@ class CoinAnalysisResult {
   final String symbol;
   final ObZone? dailyZone;
   final ObZone? fourHourZone;
+  final StrategyEvaluation? strategyEvaluation;
 
-  CoinAnalysisResult(
-    this.symbol,
-    this.dailyZone,
-    this.fourHourZone,
-  );
+  CoinAnalysisResult(this.symbol, this.dailyZone, this.fourHourZone, {this.strategyEvaluation});
 }
 
 class ScannerPage extends StatefulWidget {
@@ -879,78 +876,172 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   // تحليل 1D و4H
   // =====================================================
 
+  Map<String, bool> _activeStrategyFlags() {
+    final active = Map<String, bool>.from(strategyEnabled);
+    active['ob1d'] = active['ob1d'] == true && analysisMode != '4h';
+    active['ob4h'] = active['ob4h'] == true && analysisMode != '1d';
+    return active;
+  }
+
+  double _scoreStrategySignals(Map<String, bool> signals, Map<String, bool> active) {
+    var available = 0.0;
+    var earned = 0.0;
+    for (final entry in StrategyEngine.weights.entries) {
+      if (active[entry.key] == true) {
+        available += entry.value;
+        if (signals[entry.key] == true) earned += entry.value;
+      }
+    }
+    return available == 0 ? 0 : (earned / available) * 100;
+  }
+
+  Future<List<StrategyBar>> _loadStrategyBars(Coin coin, String interval) async {
+    try {
+      final uri = Uri.https('api.binance.com', '/api/v3/klines', {
+        'symbol': coin.symbol, 'interval': interval, 'limit': '$candleLimit',
+      });
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) return <StrategyBar>[];
+      final rows = jsonDecode(response.body) as List<dynamic>;
+      return rows.map((row) => StrategyBar(
+        open: double.tryParse(row[1].toString()) ?? 0,
+        high: double.tryParse(row[2].toString()) ?? 0,
+        low: double.tryParse(row[3].toString()) ?? 0,
+        close: double.tryParse(row[4].toString()) ?? 0,
+        volume: double.tryParse(row[5].toString()) ?? 0,
+      )).where((bar) => bar.open > 0 && bar.high > 0 && bar.low > 0 && bar.close > 0).toList();
+    } catch (_) {
+      return <StrategyBar>[];
+    }
+  }
+
+  Future<CoinAnalysisResult> _analyzeCoinWithStrategies(Coin coin) async {
+    final active = _activeStrategyFlags();
+    final zones = await Future.wait<ObZone?>([
+      active['ob1d'] == true ? analyzeCoin(coin, '1d') : Future.value(null),
+      active['ob4h'] == true ? analyzeCoin(coin, '4h') : Future.value(null),
+    ]);
+    final daily = zones[0];
+    final fourHour = zones[1];
+    final signals = <String, bool>{for (final key in active.keys) key: false};
+    if (active['ob1d'] == true) signals['ob1d'] = isValidZone(daily);
+    if (active['ob4h'] == true) signals['ob4h'] = isValidZone(fourHour);
+
+    final optionalKeys = active.keys.where((key) =>
+      key != 'ob1d' && key != 'ob4h' && active[key] == true).toList();
+    final selectedFrames = <String>{};
+    for (final key in optionalKeys) {
+      selectedFrames.addAll(strategyTimeframes[key] ?? <String>{'1h'});
+    }
+
+    double? fvgLow;
+    double? fvgHigh;
+    double? fvgDistance;
+    double? ema20;
+    double? ema50;
+    double? ema200;
+    double? rsi14;
+    var volumeRatio = 0.0;
+
+    final frameResults = await Future.wait(selectedFrames.map((frame) async {
+      final frameKeys = <String, bool>{
+        for (final key in optionalKeys)
+          if ((strategyTimeframes[key] ?? <String>{'1h'}).contains(frame)) key: true,
+      };
+      if (frameKeys.isEmpty) return null;
+      final bars = await _loadStrategyBars(coin, frame);
+      if (bars.isEmpty) return null;
+      final evaluation = StrategyEngine.evaluate(
+        bars, currentPrice: coin.price, enabled: frameKeys,
+      );
+      return MapEntry<String, StrategyEvaluation>(frame, evaluation);
+    }));
+
+    for (final item in frameResults) {
+      if (item == null) continue;
+      final evaluation = item.value;
+      for (final key in optionalKeys) {
+        if (evaluation.signals[key] == true) signals[key] = true;
+      }
+      if (evaluation.hasFvg &&
+          (fvgDistance == null || (evaluation.fvgDistance ?? 999) < fvgDistance)) {
+        fvgLow = evaluation.fvgLow;
+        fvgHigh = evaluation.fvgHigh;
+        fvgDistance = evaluation.fvgDistance;
+      }
+      ema20 ??= evaluation.ema20;
+      ema50 ??= evaluation.ema50;
+      ema200 ??= evaluation.ema200;
+      rsi14 ??= evaluation.rsi14;
+      if (evaluation.volumeRatio > volumeRatio) volumeRatio = evaluation.volumeRatio;
+    }
+
+    final result = StrategyEvaluation(
+      signals: signals,
+      score: _scoreStrategySignals(signals, active),
+      fvgLow: fvgLow, fvgHigh: fvgHigh, fvgDistance: fvgDistance,
+      ema20: ema20, ema50: ema50, ema200: ema200,
+      rsi14: rsi14, volumeRatio: volumeRatio,
+    );
+    return CoinAnalysisResult(coin.symbol, daily, fourHour, strategyEvaluation: result);
+  }
+
   Future<void> analyzeOrderBlocks() async {
     if (coins.isEmpty || analyzing || _stopRequested) return;
+    final active = _activeStrategyFlags();
+    if (!active.values.any((value) => value)) {
+      setState(() {
+        hasAnalysisRun = true;
+        strategyEvaluations.clear();
+        obZones1D.clear();
+        obZones4H.clear();
+        analyzedSymbols.clear();
+        status = _tr('فعّل استراتيجية واحدة على الأقل لبدء التحليل','Activez au moins une stratégie pour lancer l’analyse','Enable at least one strategy to start analysis');
+      });
+      return;
+    }
 
     setState(() {
       analyzing = true;
       hasAnalysisRun = true;
-
       obZones1D.clear();
       obZones4H.clear();
+      strategyEvaluations.clear();
       analyzedSymbols.clear();
-
-      status =
-          _tr('جارٍ تحليل ICT Order Blocks على 1D و4H...','Analyse des ICT Order Blocks sur 1D et 4H...','Analyzing ICT Order Blocks on 1D and 4H...');
+      status = _tr('جارٍ تحليل الاستراتيجيات المحددة...','Analyse des stratégies sélectionnées...','Analyzing selected strategies...');
     });
 
     try {
       const batchSize = 3;
-
       for (int i = 0; i < coins.length; i += batchSize) {
         if (_stopRequested) break;
-        final end = (i + batchSize < coins.length)
-            ? i + batchSize
-            : coins.length;
-
+        final end = (i + batchSize < coins.length) ? i + batchSize : coins.length;
         final batch = coins.sublist(i, end);
-
-        final results =
-            await Future.wait<CoinAnalysisResult>(
-          batch.map((coin) async {
-            final zones = await Future.wait<ObZone?>([
-              analysisMode == '4h' ? Future.value(null) : analyzeCoin(coin, '1d'),
-              analysisMode == '1d' ? Future.value(null) : analyzeCoin(coin, '4h'),
-            ]);
-
-            return CoinAnalysisResult(
-              coin.symbol,
-              zones[0],
-              zones[1],
-            );
-          }),
-        );
-
+        final results = await Future.wait<CoinAnalysisResult>(batch.map(_analyzeCoinWithStrategies));
         if (!mounted || _stopRequested) break;
 
         setState(() {
           for (final result in results) {
-            obZones1D[result.symbol] =
-                result.dailyZone;
-
-            obZones4H[result.symbol] =
-                result.fourHourZone;
-
+            obZones1D[result.symbol] = result.dailyZone;
+            obZones4H[result.symbol] = result.fourHourZone;
+            if (result.strategyEvaluation != null) {
+              strategyEvaluations[result.symbol] = result.strategyEvaluation!;
+            }
             analyzedSymbols.add(result.symbol);
           }
-
-          final valid1D = obZones1D.values
-              .where(isValidZone)
-              .length;
-
-          final valid4H = obZones4H.values
-              .where(isValidZone)
-              .length;
-
+          final valid1D = obZones1D.values.where(isValidZone).length;
+          final valid4H = obZones4H.values.where(isValidZone).length;
           final validCoins = displayedCoins.length;
-
-          status = _tr('تم تحليل ${analyzedSymbols.length} من ${coins.length} زوجاً | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | العملات الصالحة: $validCoins','${analyzedSymbols.length} sur ${coins.length} paires analysées | ICT OB 1D : $valid1D | ICT OB 4H : $valid4H | Paires valides : $validCoins','Analyzed ${analyzedSymbols.length} of ${coins.length} pairs | ICT OB 1D: $valid1D | ICT OB 4H: $valid4H | Valid pairs: $validCoins');
+          final fvgCount = strategyEvaluations.values.where((item) => item.signals['fvg'] == true).length;
+          status = _tr(
+            'تم تحليل ' + analyzedSymbols.length.toString() + ' من ' + coins.length.toString() + ' زوجاً | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | النتائج: ' + validCoins.toString(),
+            analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' paires | OB 1D : ' + valid1D.toString() + ' | OB 4H : ' + valid4H.toString() + ' | FVG : ' + fvgCount.toString() + ' | Résultats : ' + validCoins.toString(),
+            'Analyzed ' + analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' pairs | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | Results: ' + validCoins.toString(),
+          );
         });
       }
     } catch (e) {
-      if (!mounted) return;
-      if (_stopRequested) return;
-
+      if (!mounted || _stopRequested) return;
       setState(() {
         status = _tr('تعذر التحليل: $e','Échec de l’analyse : $e','Analysis failed: $e');
       });
@@ -958,13 +1049,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           analyzing = false;
-
           if (_stopRequested) {
-            status = _tr('تم إيقاف الفحص عند ${analyzedSymbols.length} من ${coins.length} زوجاً','Analyse arrêtée à ${analyzedSymbols.length} sur ${coins.length} paires','Scan stopped at ${analyzedSymbols.length} of ${coins.length} pairs');
+            status = _tr('تم إيقاف الفحص عند ' + analyzedSymbols.length.toString() + ' من ' + coins.length.toString() + ' زوجاً','Analyse arrêtée à ' + analyzedSymbols.length.toString() + ' sur ' + coins.length.toString() + ' paires','Scan stopped at ' + analyzedSymbols.length.toString() + ' of ' + coins.length.toString() + ' pairs');
           } else {
             status += displayedCoins.isEmpty
-                ? _tr(' | لا توجد عملات لديها OB صالح',' | Aucune paire avec OB valide',' | No pairs have a valid OB')
-                : _tr(' | الترتيب من الأقرب إلى الأبعد',' | Tri de la plus proche à la plus éloignée',' | Sorted nearest to farthest');
+              ? _tr(' | لا توجد نتائج مطابقة للاستراتيجيات المفعلة',' | Aucun résultat pour les stratégies activées',' | No matches for enabled strategies')
+              : _tr(' | تم ترتيب النتائج حسب قوة الإشارات والمسافة',' | Résultats classés par force du signal et distance',' | Results ranked by signal strength and distance');
           }
         });
         if (!_stopRequested) {
