@@ -1292,7 +1292,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _zonePriceField(String label, double value, Color tint) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
     decoration: BoxDecoration(
       color: Colors.transparent,
       border: Border.all(color: tint.withOpacity(.8)),
@@ -1318,8 +1318,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     if (!isValidZone(zone)) return const SizedBox.shrink();
     final z = zone!;
     return Container(
-      margin: const EdgeInsets.only(top: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      margin: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
         border: Border.all(color: tint.withOpacity(.9)),
@@ -1354,11 +1354,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final confirmedCount = activeKeys.where((key) => evaluation.signals[key] == true).length;
     final allConfirmed = activeKeys.isNotEmpty && confirmedCount == activeKeys.length;
     final expanded = expandedStrategySymbols.contains(coin.symbol);
-    const resultAccent = Color(0xFFFFB547);
+    final resultAccent = darkMode ? const Color(0xFF62D8C8) : const Color(0xFF087F73);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      margin: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
         color: darkMode ? const Color(0xFF211807) : const Color(0xFFFFF5DF),
         borderRadius: BorderRadius.circular(13),
@@ -1369,7 +1369,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           Expanded(child: Text(_tr('قوة الإشارات','Force des signaux','Signal strength'),
             style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11))),
           Text('${activeKeys.isEmpty ? 0 : evaluation.score.toStringAsFixed(0)}/100  ·  $confirmedCount/${activeKeys.length}',
-            style: const TextStyle(color: resultAccent, fontWeight: FontWeight.bold, fontSize: 11)),
+            style: TextStyle(color: resultAccent, fontWeight: FontWeight.bold, fontSize: 11)),
           const SizedBox(width: 3),
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -1394,8 +1394,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               child: Text(_tr('لا توجد مؤشرات مفعلة حالياً','Aucun indicateur activé','No indicators are currently enabled'),
                 style: TextStyle(color: secondaryText, fontSize: 10)))
           else ...[
-            const SizedBox(height: 5),
-            Wrap(spacing: 3, runSpacing: 2, children: [
+            const SizedBox(height: 3),
+            Wrap(spacing: 3, runSpacing: 1, children: [
               for (final key in activeKeys)
                 Chip(
                   visualDensity: VisualDensity.compact,
@@ -1442,8 +1442,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final four = obZones4H[coin.symbol];
     final selectedDistance = _distanceForFilter(coin);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      padding: const EdgeInsets.all(7),
+      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1462,11 +1462,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             child: Text('${index + 1}', style: const TextStyle(color: Color(0xFFFFB547), fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 5),
-          Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
+          Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: primaryText, fontSize: 14)),
           const SizedBox(width: 4),
           _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: const Color(0xFFFFB547), fontSize: 13),
         ]),
-        const SizedBox(height: 3),
+        const SizedBox(height: 2),
         Row(children: [
           Icon(Icons.bar_chart, color: const Color(0xFFFFB547), size: 18),
           const SizedBox(width: 3),
@@ -1485,7 +1485,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
-            padding: const EdgeInsets.only(top: 3),
+            padding: const EdgeInsets.only(top: 2),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
