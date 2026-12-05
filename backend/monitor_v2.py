@@ -160,14 +160,55 @@ def initialize_firebase():
     return firestore.client(database_id="default")
 
 
+def has_spot_permission(symbol_info):
+    """Honor Binance permissionSets/permissions when present."""
+    permission_sets = symbol_info.get("permissionSets")
+    if isinstance(permission_sets, list) and permission_sets:
+        return any(
+            isinstance(group, list)
+            and any(str(permission).upper() == "SPOT" for permission in group)
+            for group in permission_sets
+        )
+
+    permissions = symbol_info.get("permissions")
+    if isinstance(permissions, list) and permissions:
+        return any(str(permission).upper() == "SPOT" for permission in permissions)
+
+    # Binance also exposes this explicit capability flag; older responses
+    # may omit the permission arrays entirely.
+    return symbol_info.get("isSpotTradingAllowed") is True
+
+
+def is_spot_usdt_trading_symbol(symbol_info):
+    """True only for currently tradable Binance Spot USDT markets."""
+    return (
+        symbol_info.get("status") == "TRADING"
+        and symbol_info.get("quoteAsset") == "USDT"
+        and symbol_info.get("isSpotTradingAllowed") is True
+        and has_spot_permission(symbol_info)
+    )
+
+
 def load_market_snapshot():
+    # Exchange metadata is the authoritative allow-list. Ticker presence by
+    # itself is not proof that a pair is still tradable on Spot.
+    exchange_info = api_get("/api/v3/exchangeInfo")
+    allowed_symbols = {
+        item.get("symbol")
+        for item in exchange_info.get("symbols", [])
+        if is_spot_usdt_trading_symbol(item)
+    }
+    if not allowed_symbols:
+        raise RuntimeError("Binance returned no tradable USDT Spot symbols.")
+
     tickers = api_get("/api/v3/ticker/24hr")
     return {
         row["symbol"]: {
             "price": float(row.get("lastPrice") or 0),
             "volume": float(row.get("quoteVolume") or 0),
         }
-        for row in tickers if str(row.get("symbol", "")).endswith("USDT")
+        for row in tickers
+        if row.get("symbol") in allowed_symbols
         and not is_stablecoin_symbol(row.get("symbol"))
     }
 
