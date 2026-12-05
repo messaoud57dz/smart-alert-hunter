@@ -141,6 +141,10 @@ class ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
+  // Reuse one HTTP client so repeated Binance requests can reuse keep-alive
+  // connections instead of opening a new connection for every timeframe.
+  final http.Client _httpClient = http.Client();
+
 // Prefer Binance's public market-data mirror, with the main API as fallback.
   Future<http.Response> _binanceGet(
     String path, [
@@ -149,9 +153,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     Object? lastError;
     for (final host in const ['data-api.binance.vision', 'api.binance.com']) {
       try {
-        final response = await http.get(
+        final response = await _httpClient.get(
           Uri.https(host, path, queryParameters),
-        ).timeout(const Duration(seconds: 15));
+        ).timeout(const Duration(seconds: 12));
         if (response.statusCode == 200) return response;
         lastError = Exception('Binance $host response: ${response.statusCode}');
       } catch (error) {
@@ -270,6 +274,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     openAlertsFromNotification.removeListener(_handleNotificationNavigation);
     notificationSymbolToCopy.removeListener(_handleNotificationSymbolCopy);
+    _httpClient.close();
     super.dispose();
   }
 
@@ -868,9 +873,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     setState(() { loading = true; status = _tr('جارٍ الاتصال بـ Binance...','Connexion à Binance...','Connecting to Binance...'); });
 
     try {
-      // Verify current Binance Spot listings before considering any ticker.
-      // Fail closed: never fall back to stale/cached symbol lists.
-      final exchangeInfoResponse = await _binanceGet('/api/v3/exchangeInfo');
+      // Fetch the official Spot listing rules and 24h ticker together.
+      // This keeps the strict current-listing validation without making the
+      // ticker wait for a separate exchangeInfo round trip.
+      final marketResponses = await Future.wait<http.Response>([
+        _binanceGet('/api/v3/exchangeInfo'),
+        _binanceGet('/api/v3/ticker/24hr'),
+      ]);
+      final exchangeInfoResponse = marketResponses[0];
+      final response = marketResponses[1];
       if (exchangeInfoResponse.statusCode != 200) {
         throw Exception('Unable to verify current Binance Spot listings');
       }
@@ -884,8 +895,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               (pair['symbol']?.toString().endsWith('USDT') ?? false))
           .map((pair) => pair['symbol'].toString().toUpperCase())
           .toSet();
-
-      final response = await _binanceGet('/api/v3/ticker/24hr');
 
       if (response.statusCode != 200) {
         throw Exception(
@@ -1170,38 +1179,40 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     });
 
     try {
-      // Bounded parallelism: increase throughput without launching every
-      // market request at once and risking Binance rate limits.
-      // Keep concurrency at the previously stable level: each coin may
-      // request both 1D and 4H candles, so six coins can create twelve
-      // simultaneous Binance requests and trigger throttling/retries.
-      const batchSize = 3;
+      // Match the earlier responsive scanner behavior: six coins are
+      // processed concurrently, but each completed coin updates progress
+      // immediately instead of waiting for the slowest coin in the batch.
+      // With the default 1D + 4H setup this is at most 12 kline requests.
+      const batchSize = 6;
       for (int i = 0; i < coins.length; i += batchSize) {
         if (_stopRequested) break;
         final end = (i + batchSize < coins.length) ? i + batchSize : coins.length;
         final batch = coins.sublist(i, end);
-        final results = await Future.wait<CoinAnalysisResult>(batch.map(_analyzeCoinWithStrategies));
-        if (!mounted || _stopRequested) break;
 
-        setState(() {
-          for (final result in results) {
+        await Future.wait<void>(batch.map((coin) async {
+          final result = await _analyzeCoinWithStrategies(coin);
+          if (!mounted || _stopRequested) return;
+
+          setState(() {
             obZones1D[result.symbol] = result.dailyZone;
             obZones4H[result.symbol] = result.fourHourZone;
             if (result.strategyEvaluation != null) {
               strategyEvaluations[result.symbol] = result.strategyEvaluation!;
             }
             analyzedSymbols.add(result.symbol);
-          }
-          final valid1D = obZones1D.values.where(isValidZone).length;
-          final valid4H = obZones4H.values.where(isValidZone).length;
-          final validCoins = displayedCoins.length;
-          final fvgCount = strategyEvaluations.values.where((item) => item.signals['fvg'] == true).length;
-          status = _tr(
-            'تم تحليل ' + analyzedSymbols.length.toString() + ' من ' + coins.length.toString() + ' زوجاً | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | النتائج: ' + validCoins.toString(),
-            analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' paires | OB 1D : ' + valid1D.toString() + ' | OB 4H : ' + valid4H.toString() + ' | FVG : ' + fvgCount.toString() + ' | Résultats : ' + validCoins.toString(),
-            'Analyzed ' + analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' pairs | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | Results: ' + validCoins.toString(),
-          );
-        });
+
+            final valid1D = obZones1D.values.where(isValidZone).length;
+            final valid4H = obZones4H.values.where(isValidZone).length;
+            final validCoins = displayedCoins.length;
+            final fvgCount = strategyEvaluations.values.where((item) => item.signals['fvg'] == true).length;
+            status = _tr(
+              'تم تحليل ' + analyzedSymbols.length.toString() + ' من ' + coins.length.toString() + ' زوجاً | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | النتائج: ' + validCoins.toString(),
+              analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' paires | OB 1D : ' + valid1D.toString() + ' | OB 4H : ' + valid4H.toString() + ' | FVG : ' + fvgCount.toString() + ' | Résultats : ' + validCoins.toString(),
+              'Analyzed ' + analyzedSymbols.length.toString() + '/' + coins.length.toString() + ' pairs | OB 1D: ' + valid1D.toString() + ' | OB 4H: ' + valid4H.toString() + ' | FVG: ' + fvgCount.toString() + ' | Results: ' + validCoins.toString(),
+            );
+          });
+        }));
+        if (!mounted || _stopRequested) break;
       }
     } catch (e) {
       if (!mounted || _stopRequested) return;
@@ -2059,8 +2070,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             ),
           ),
           Text(
-            '${(analysisProgress * 100).round()}%',
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 17),
+            loading
+                ? _tr('جاري جلب بيانات السوق...','Chargement des données du marché...','Loading market data...')
+                : '${(analysisProgress * 100).round()}%',
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: loading ? 11 : 17),
           ),
         ]),
         const SizedBox(height: 9),
@@ -2072,7 +2085,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             curve: Curves.easeInOut,
             builder: (context, animatedProgress, child) =>
                 LinearProgressIndicator(
-              value: animatedProgress,
+              value: loading ? null : animatedProgress,
               minHeight: 10,
               color: conditionAccent,
               backgroundColor: darkMode ? Colors.white12 : const Color(0xFFC8D8CB),
