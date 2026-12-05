@@ -143,7 +143,7 @@ class StrategyEngine {
       }
     }
 
-    final lookback = math.min(structureLookback, bars.length - 1);
+    final lookback = math.min(structureLookback, bars.length - 1).toInt();
     if (lookback >= 2) {
       final previous = bars.sublist(bars.length - lookback - 1, bars.length - 1);
       final priorLow = previous.map((bar) => bar.low).reduce((a, b) => a < b ? a : b);
