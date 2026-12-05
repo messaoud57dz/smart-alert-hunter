@@ -204,11 +204,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     return appLanguage == 'fr' ? translated[0] : appLanguage == 'en' ? translated[1] : value;
   }
 
-  Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFE6EEE7);
-  Color get primaryText => appLanguage == 'ar'
-      ? (darkMode ? Colors.white : const Color(0xFF12351D))
-      : (darkMode ? const Color(0xFF8BE0A8) : const Color(0xFF168344));
-  Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
+  Color get pageBackground {
+    final base = darkMode ? const Color(0xFF10131D) : const Color(0xFFF0F3F7);
+    return Color.lerp(base, _pageAccentForTab(), darkMode ? .075 : .055)!;
+  }
+  Color get pageSurface => darkMode
+      ? Color.lerp(const Color(0xFF171B28), _pageAccentForTab(), .10)!
+      : Color.lerp(const Color(0xFFFCFDFE), _pageAccentForTab(), .045)!;
+  Color get pageSurfaceAlt => darkMode
+      ? Color.lerp(const Color(0xFF101521), _pageAccentForTab(), .14)!
+      : Color.lerp(const Color(0xFFE8EDF3), _pageAccentForTab(), .09)!;
+  Color get pageBorder => _pageAccentForTab().withOpacity(darkMode ? .72 : .55);
+  Color get primaryText => darkMode ? const Color(0xFFF5F6FA) : const Color(0xFF202633);
+  Color get secondaryText => darkMode ? const Color(0xFFB9C0CD) : const Color(0xFF626C7B);
 
   @override
   void initState() {
@@ -1259,11 +1267,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: darkMode ? const [Color(0xFF082F1A), Color(0xFF03190D)] : const [Color(0xFFEAF1EB), Color(0xFFDDE8DF)],
+        colors: darkMode
+            ? [pageSurface, pageSurfaceAlt]
+            : [pageSurface, pageSurfaceAlt],
       ),
       borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: neon.withOpacity(darkMode ? .24 : .30), width: 1),
-      boxShadow: [BoxShadow(color: Colors.black.withOpacity(darkMode ? .15 : .045), blurRadius: 12, offset: const Offset(0, 4))],
+      border: Border.all(color: pageBorder.withOpacity(.72), width: 1.05),
+      boxShadow: [BoxShadow(color: _pageAccentForTab().withOpacity(darkMode ? .09 : .055), blurRadius: 14, offset: const Offset(0, 4))],
     ),
     child: child,
   );
@@ -1868,8 +1878,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
           colors: darkMode
-              ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)]
-              : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!],
+              ? [Color.lerp(const Color(0xFF111522), accent, .27)!, Color.lerp(const Color(0xFF1B2030), accent, .17)!, const Color(0xFF111522)]
+              : [Color.lerp(const Color(0xFFEAF0F6), accent, .13)!, const Color(0xFFFCFDFE), Color.lerp(const Color(0xFFE5EBF2), accent, .10)!],
         ),
         border: Border.all(color: accent.withOpacity(darkMode ? .72 : .58), width: 1.15),
         boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .10 : .06), blurRadius: 12, offset: const Offset(0, 3))],
@@ -2851,13 +2861,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   Color _pageAccentForTab() {
     switch (selectedTab) {
-      case 1: return const Color(0xFFB58CFF);
-      case 2: return const Color(0xFFFFB547);
-      case 3: return const Color(0xFF27B6A5);
-      case 4: return const Color(0xFF55B6FF);
-      case 5: return const Color(0xFFD28BFF);
-      case 6: return const Color(0xFF42C7D8);
-      default: return conditionAccent;
+      case 1: return const Color(0xFF55B6FF); // scan conditions
+      case 2: return const Color(0xFFE7A83D); // results
+      case 3: return const Color(0xFFD65A78); // alerts
+      case 4: return const Color(0xFF55B6EC); // reports
+      case 5: return const Color(0xFFBA7AE8); // settings
+      case 6: return const Color(0xFFD65A78); // notification history
+      default: return const Color(0xFF159653); // home
     }
   }
 
@@ -2908,20 +2918,16 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                   decoration: BoxDecoration(
                     // Fully opaque surface keeps the same floating navigation design without showing content through it.
                     color: darkMode
-                        ? const Color(0xFF001A0B)
-                        : const Color(0xFFF4FAF5),
+                        ? Color.lerp(const Color(0xFF111522), headerAccent, .16)!
+                        : Color.lerp(const Color(0xFFFCFDFE), headerAccent, .075)!,
                     borderRadius: BorderRadius.circular(34),
                     border: Border.all(
-                      color: darkMode
-                          ? const Color(0xFF238D45).withOpacity(.78)
-                          : const Color(0xFF79A989).withOpacity(.82),
+                      color: headerAccent.withOpacity(darkMode ? .82 : .66),
                       width: 1.15,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: darkMode
-                            ? const Color(0xFF20D653).withOpacity(.08)
-                            : const Color(0xFF397A4B).withOpacity(.06),
+                        color: headerAccent.withOpacity(darkMode ? .12 : .075),
                         blurRadius: 12,
                         offset: const Offset(0, 3),
                       ),
