@@ -1019,15 +1019,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   double _scoreStrategySignals(Map<String, bool> signals, Map<String, bool> active) {
-    var available = 0.0;
+    // Always score against the complete 100-point set. Disabled indicators
+    // do not earn points, so a coin cannot show 100/100 from OB alone.
     var earned = 0.0;
     for (final entry in StrategyEngine.weights.entries) {
-      if (active[entry.key] == true) {
-        available += entry.value;
-        if (signals[entry.key] == true) earned += entry.value;
+      if (active[entry.key] == true && signals[entry.key] == true) {
+        earned += entry.value;
       }
     }
-    return available == 0 ? 0 : (earned / available) * 100;
+    return earned.clamp(0, 100).toDouble();
   }
 
   Future<List<StrategyBar>> _loadStrategyBars(Coin coin, String interval) async {
@@ -1346,24 +1346,32 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Widget _zonePriceField(String label, double value, Color tint) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
     decoration: BoxDecoration(
       color: Colors.transparent,
-      border: Border.all(color: tint.withOpacity(.8)),
-      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: tint.withOpacity(.65)),
+      borderRadius: BorderRadius.circular(10),
     ),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: TextStyle(color: tint.withOpacity(.8), fontSize: 8)),
-        Text(value.toString(), textDirection: TextDirection.ltr,
-          style: TextStyle(color: tint, fontSize: 10, fontWeight: FontWeight.bold)),
-      ])),
-      IconButton(
-        visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
-        padding: EdgeInsets.zero,
-        onPressed: () => _copy(value.toString()),
-        icon: Icon(Icons.copy, color: tint, size: 13),
+    child: Row(children: [
+      Expanded(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: tint.withOpacity(.82), fontSize: 7.5)),
+          Text(value.toString(), maxLines: 1, textDirection: TextDirection.ltr,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: tint, fontSize: 9, fontWeight: FontWeight.bold)),
+        ],
+      )),
+      InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => _copy(value.toString()),
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Icon(Icons.copy, color: tint, size: 12),
+        ),
       ),
     ]),
   );
@@ -1372,24 +1380,26 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     if (!isValidZone(zone)) return const SizedBox.shrink();
     final z = zone!;
     return Container(
-      margin: const EdgeInsets.only(top: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      margin: const EdgeInsets.only(top: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
       decoration: BoxDecoration(
         color: tint.withOpacity(.10),
-        border: Border.all(color: tint.withOpacity(.9)),
-        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: tint.withOpacity(.9), width: .9),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('ICT Bullish OB $timeframe',
-          style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 11)),
-        Wrap(spacing: 4, runSpacing: 3, children: [
-          _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint),
-          _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint),
-        ]),
-        Align(alignment: Alignment.centerLeft,
-          child: Text('${_tr('المسافة','Distance','Distance')}: ‎${z.distance.toStringAsFixed(2)}%',
-            textDirection: TextDirection.rtl,
+        Row(children: [
+          Expanded(child: Text('ICT Bullish OB $timeframe',
             style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 10))),
+          Text('${_tr('المسافة','Distance','Distance')}: ${z.distance.toStringAsFixed(2)}%',
+            style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 9)),
+        ]),
+        const SizedBox(height: 3),
+        Row(children: [
+          Expanded(child: _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper'), z.high, tint)),
+          const SizedBox(width: 5),
+          Expanded(child: _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower'), z.low, tint)),
+        ]),
       ]),
     );
   }
@@ -1407,36 +1417,42 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final allConfirmed = StrategyEngine.passesAllEnabled(evaluation.signals, active);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 7),
-      padding: const EdgeInsets.all(8),
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       decoration: BoxDecoration(
         color: darkMode ? const Color(0xFF062616) : const Color(0xFFE3EEE5),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: conditionAccent.withOpacity(.45)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(
             _tr('قوة الإشارات','Force des signaux','Signal strength'),
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 10),
           )),
           Text(evaluation.score.toStringAsFixed(0) + '/100',
-            style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+            style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 12)),
           if (strategyMode == 'hybrid') ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Icon(allConfirmed ? Icons.verified_rounded : Icons.info_outline,
-              color: allConfirmed ? conditionAccent : secondaryText, size: 16),
+              color: allConfirmed ? conditionAccent : secondaryText, size: 14),
           ],
         ]),
-        const SizedBox(height: 5),
-        Wrap(spacing: 5, runSpacing: 5, children: [
+        const SizedBox(height: 3),
+        Wrap(spacing: 4, runSpacing: 2, children: [
           for (final key in activeKeys)
-            Chip(
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              label: Text(labels[key] ?? key, style: const TextStyle(fontSize: 9)),
-              avatar: Icon(evaluation.signals[key] == true ? Icons.check_circle : Icons.radio_button_unchecked,
-                size: 13, color: evaluation.signals[key] == true ? conditionAccent : secondaryText),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                border: Border.all(color: (evaluation.signals[key] == true ? conditionAccent : secondaryText).withOpacity(.55)),
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(evaluation.signals[key] == true ? Icons.check_circle : Icons.radio_button_unchecked,
+                  size: 10, color: evaluation.signals[key] == true ? conditionAccent : secondaryText),
+                const SizedBox(width: 3),
+                Text(labels[key] ?? key, style: TextStyle(fontSize: 8, color: primaryText)),
+              ]),
             ),
         ]),
         if (evaluation.hasFvg)
