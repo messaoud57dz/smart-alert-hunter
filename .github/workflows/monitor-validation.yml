@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/firebase-background-alerts
+      - feature/multi-strategy-scanner
     paths:
       - "backend/monitor_v2.py"
       - "backend/send_test_notification.py"
@@ -11,6 +12,7 @@ on:
       - "backend/requirements-monitor.txt"
       - "lib/main.dart"
       - "lib/ict_ob_algorithm.dart"
+      - "lib/strategy_engine.dart"
       - "lib/cloud_sync_service.dart"
       - "test/**"
       - ".github/workflows/monitor-validation.yml"
@@ -58,5 +60,7 @@ jobs:
           cache: true
       - name: Install Flutter dependencies
         run: flutter pub get
-      - name: Run Dart ICT OB parity tests
+      - name: Analyze Flutter source
+        run: flutter analyze
+      - name: Run Flutter tests
         run: flutter test
