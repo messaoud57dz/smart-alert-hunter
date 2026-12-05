@@ -2356,6 +2356,60 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     ]));
   }
 
+  Widget _strategyHistoryPanel() {
+    if (scanHistory.isEmpty) return const SizedBox.shrink();
+    final latest = scanHistory.first;
+    final previous = scanHistory.length > 1 ? scanHistory[1] : null;
+    final counts = Map<String, dynamic>.from(
+      latest['strategySignalCounts'] as Map? ?? <String, dynamic>{},
+    );
+    const labels = <String, String>{
+      'ob1d': 'ICT OB 1D', 'ob4h': 'ICT OB 4H', 'fvg': 'FVG',
+      'ema': 'EMA', 'rsi': 'RSI', 'volume': 'Volume',
+      'liquiditySweep': 'Liquidity Sweep', 'mss': 'MSS',
+    };
+    final latestScore = (latest['averageScore'] as num?)?.toDouble() ?? 0;
+    final previousScore = (previous?['averageScore'] as num?)?.toDouble();
+    return panel(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.insights_rounded, color: conditionAccent),
+        const SizedBox(width: 8),
+        Expanded(child: Text(
+          _tr('أداء إشارات الاستراتيجيات','Activité des signaux','Strategy signal activity'),
+          style: TextStyle(color: primaryText, fontWeight: FontWeight.bold),
+        )),
+      ]),
+      const SizedBox(height: 7),
+      Text(
+        _tr('متوسط نقاط آخر فحص: ','Score moyen du dernier scan : ','Latest scan average score: ') +
+        latestScore.toStringAsFixed(1) + '/100',
+        style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold),
+      ),
+      if (previousScore != null)
+        Text(
+          _tr('الفحص السابق: ','Scan précédent : ','Previous scan: ') +
+          previousScore.toStringAsFixed(1) + '/100',
+          style: TextStyle(color: secondaryText, fontSize: 11),
+        ),
+      const SizedBox(height: 6),
+      for (final entry in counts.entries)
+        if ((entry.value as num?)?.toInt() != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              Expanded(child: Text(labels[entry.key] ?? entry.key, style: TextStyle(color: secondaryText, fontSize: 11))),
+              Text((entry.value as num).toInt().toString(),
+                style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11)),
+            ]),
+          ),
+      const SizedBox(height: 5),
+      Text(
+        _tr('هذه أعداد إشارات ودرجات الفحص، وليست نسب نجاح أو أرباحاً تاريخية.','Ces chiffres représentent l’activité des signaux, pas un taux de réussite ni des profits historiques.','These are signal counts and scan scores, not historical win rates or profits.'),
+        style: TextStyle(color: secondaryText, fontSize: 10),
+      ),
+    ]));
+  }
+
   Widget reportsView() => ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 120), children: [
     _pageHeader(Icons.query_stats, _tr('سجل التحليل','Historique d’analyse','Analysis History'), _tr('راجع نتائج الفحص الحالية والسجلات السابقة','Consultez les analyses actuelles et précédentes','Review current results and previous scan history'), accent: const Color(0xFF55B6FF)),
     TextField(
@@ -2405,6 +2459,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       _scanComparisonPanel(),
     ])),
+    _strategyHistoryPanel(),
     panel(Row(children: [
       Expanded(child: _reportMetric(_tr('الأزواج المفحوصة','Paires analysées','Pairs scanned'), coins.length.toString())),
       Expanded(child: _reportMetric('OB 1D', obZones1D.values.where(isValidZone).length.toString())),
