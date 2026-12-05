@@ -585,6 +585,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   double? _distanceForFilter(Coin coin) {
+    final active = _activeStrategyFlags();
+    final hasOb = active['ob1d'] == true || active['ob4h'] == true;
     final daily = obZones1D[coin.symbol];
     final four = obZones4H[coin.symbol];
     if (resultFilter == '1d') return isValidZone(daily) ? daily!.distance : null;
@@ -593,10 +595,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       if (!isValidZone(daily) || !isValidZone(four)) return null;
       return (daily!.distance + four!.distance) / 2;
     }
-    return nearestValidDistance(coin.symbol);
+    if (hasOb) return nearestValidDistance(coin.symbol) ?? strategyEvaluations[coin.symbol]?.fvgDistance;
+    return strategyEvaluations[coin.symbol]?.fvgDistance;
   }
 
   List<Coin> get filteredCoins {
+    final active = _activeStrategyFlags();
+    final hasOb = active['ob1d'] == true || active['ob4h'] == true;
+    if (!hasOb || resultFilter == 'all') return List<Coin>.from(displayedCoins);
     final result = displayedCoins.where((coin) {
       final daily = isValidZone(obZones1D[coin.symbol]);
       final four = isValidZone(obZones4H[coin.symbol]);
@@ -677,31 +683,43 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   // عرض العملات الصالحة فقط بعد التحليل
   // وترتيبها من الأقرب إلى الأبعد
   List<Coin> get displayedCoins {
-    if (!hasAnalysisRun) {
-      return List<Coin>.from(coins);
-    }
+    if (!hasAnalysisRun) return List<Coin>.from(coins);
+    final active = _activeStrategyFlags();
+    final anyActive = active.values.any((value) => value);
+    if (!anyActive) return <Coin>[];
+
+    final hasOptional = active.entries.any((entry) =>
+      entry.key != 'ob1d' && entry.key != 'ob4h' && entry.value);
 
     final result = coins.where((coin) {
-      if (isStablecoinSymbol(coin.symbol)) return false;
-      if (!analyzedSymbols.contains(coin.symbol)) return false;
-      final daily = isValidZone(obZones1D[coin.symbol]);
-      final fourHour = isValidZone(obZones4H[coin.symbol]);
-      if (!daily && !fourHour) return false;
-      // لا نُسقط العملات البعيدة من صفحة النتائج؛ شرط الاقتراب للتنبيه
-      // وليس لتقليص قائمة العملات التي لديها OB صالح.
-      return true;
+      if (isStablecoinSymbol(coin.symbol) || !analyzedSymbols.contains(coin.symbol)) return false;
+      final evaluation = strategyEvaluations[coin.symbol];
+      if (evaluation == null) return false;
+      if (strategyMode == 'strict') {
+        return StrategyEngine.passesMode(evaluation.signals, active, 'strict');
+      }
+      if (!hasOptional) {
+        // Keep the legacy ICT OB result rule unchanged when no optional
+        // indicator is selected.
+        return (active['ob1d'] == true && isValidZone(obZones1D[coin.symbol])) ||
+            (active['ob4h'] == true && isValidZone(obZones4H[coin.symbol]));
+      }
+      return active.entries.any((entry) =>
+        entry.value && evaluation.signals[entry.key] == true);
     }).toList();
 
     result.sort((a, b) {
-      final distanceA =
-          nearestValidDistance(a.symbol) ?? double.infinity;
-
-      final distanceB =
-          nearestValidDistance(b.symbol) ?? double.infinity;
-
+      if (hasOptional) {
+        final scoreCompare = (strategyEvaluations[b.symbol]?.score ?? 0)
+            .compareTo(strategyEvaluations[a.symbol]?.score ?? 0);
+        if (scoreCompare != 0) return scoreCompare;
+      }
+      final distanceA = nearestValidDistance(a.symbol) ??
+          strategyEvaluations[a.symbol]?.fvgDistance ?? double.infinity;
+      final distanceB = nearestValidDistance(b.symbol) ??
+          strategyEvaluations[b.symbol]?.fvgDistance ?? double.infinity;
       return distanceA.compareTo(distanceB);
     });
-
     return result;
   }
 
