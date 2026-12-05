@@ -223,6 +223,14 @@ def configured_strategies(filters):
     return configured
 
 
+def configured_timeframes(filters):
+    """Backward-compatible OB-only timeframe selector used by older tests."""
+    return tuple(
+        timeframe for strategy, timeframe in configured_strategies(filters)
+        if strategy == "ob"
+    )
+
+
 def find_bullish_fvg(candles, current_price):
     """Find the newest unfilled bullish three-candle fair-value gap."""
     for index in range(len(candles) - 1, 1, -1):
