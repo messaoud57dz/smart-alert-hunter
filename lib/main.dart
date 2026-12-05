@@ -954,10 +954,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   // =====================================================
 
   Map<String, bool> _activeStrategyFlags() {
-    final active = Map<String, bool>.from(strategyEnabled);
-    active['ob1d'] = active['ob1d'] == true && analysisMode != '4h';
-    active['ob4h'] = active['ob4h'] == true && analysisMode != '1d';
-    return active;
+    // The per-strategy switches are authoritative. The legacy timeframe
+    // selector updates these switches, but never silently overrides them.
+    return Map<String, bool>.from(strategyEnabled);
   }
 
   double _scoreStrategySignals(Map<String, bool> signals, Map<String, bool> active) {
@@ -1535,9 +1534,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 TextField(controller: customVolumeController, keyboardType: TextInputType.number, style: TextStyle(color: primaryText), decoration: InputDecoration(labelText: _tr('قيمة مخصصة — حد أدنى USDT','Valeur personnalisée — minimum USDT','Custom value — minimum USDT'), labelStyle: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF526B59))), onChanged: (v) { final n=double.tryParse(v); if(n!=null && n>0){minVolume=n; setSheet((){}); setState((){});} }),
               ]), Icons.bar_chart),
               section('4. تحليل مناطق الطلب (Order Block)', Column(children: [
-                choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) => analysisMode=v),
-                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; proximityTarget='1d'; }),
-                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
+                choice('تحليل الفريمين 1D + 4H', 'both', analysisMode, (v) { analysisMode=v; strategyEnabled['ob1d']=true; strategyEnabled['ob4h']=true; }),
+                choice('تحليل يومي فقط (1D)', '1d', analysisMode, (v) { analysisMode=v; strategyEnabled['ob1d']=true; strategyEnabled['ob4h']=false; proximityTarget='1d'; }),
+                choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; strategyEnabled['ob1d']=false; strategyEnabled['ob4h']=true; proximityTarget='4h'; }),
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text(_tr('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.','L’analyse journalière utilise le Bullish OB le plus récent selon l’algorithme ICT actuel et exclut les zones invalidées.','Daily analysis uses the latest Bullish OB under the current ICT algorithm and excludes invalidated zones.'), style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
               ]), Icons.show_chart),
               section('7. الاستراتيجيات والمؤشرات', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
