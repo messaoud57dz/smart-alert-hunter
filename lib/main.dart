@@ -984,7 +984,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       final response = await http.get(uri).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) return <StrategyBar>[];
       final rows = jsonDecode(response.body) as List<dynamic>;
-      return rows.map((row) => StrategyBar(
+      // Exclude Binance's currently forming candle from optional confirmations.
+      final closedRows = rows.length > 1 ? rows.take(rows.length - 1) : rows;
+      return closedRows.map((row) => StrategyBar(
         open: double.tryParse(row[1].toString()) ?? 0,
         high: double.tryParse(row[2].toString()) ?? 0,
         low: double.tryParse(row[3].toString()) ?? 0,
