@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, is_invalid_registration_token_error, device_ids_from_tokens, should_scan_symbol)
+from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, is_invalid_registration_token_error, device_ids_from_tokens, should_scan_symbol, is_spot_usdt_trading_symbol)
 
 
 FIXTURE_PATH = (
@@ -21,6 +21,53 @@ class TimeframeSelectionTests(unittest.TestCase):
     def test_single_timeframe_selection_is_preserved(self):
         self.assertEqual(configured_timeframes({"analysisMode": "4h"}), ("4h",))
         self.assertEqual(configured_timeframes({"analysisMode": "1d"}), ("1d",))
+
+
+
+class BinanceSpotSymbolValidationTests(unittest.TestCase):
+    def symbol(self, **overrides):
+        item = {
+            "symbol": "EXAMPLEUSDT",
+            "status": "TRADING",
+            "quoteAsset": "USDT",
+            "isSpotTradingAllowed": True,
+            "permissions": ["SPOT"],
+        }
+        item.update(overrides)
+        return item
+
+    def test_current_spot_usdt_pair_is_allowed(self):
+        self.assertTrue(is_spot_usdt_trading_symbol(self.symbol()))
+
+    def test_delisted_pair_is_rejected_even_if_spot_flag_remains_true(self):
+        self.assertFalse(is_spot_usdt_trading_symbol(
+            self.symbol(status="BREAK")
+        ))
+
+    def test_non_usdt_quote_pair_is_rejected(self):
+        self.assertFalse(is_spot_usdt_trading_symbol(
+            self.symbol(quoteAsset="BTC")
+        ))
+
+    def test_non_spot_pair_is_rejected(self):
+        self.assertFalse(is_spot_usdt_trading_symbol(
+            self.symbol(isSpotTradingAllowed=False)
+        ))
+
+    def test_permission_sets_must_include_spot(self):
+        self.assertFalse(is_spot_usdt_trading_symbol(
+            self.symbol(permissions=[], permissionSets=[["MARGIN"]])
+        ))
+
+    def test_permission_sets_spot_grants_spot_access(self):
+        self.assertTrue(is_spot_usdt_trading_symbol(
+            self.symbol(permissions=[], permissionSets=[["MARGIN"], ["SPOT"]])
+        ))
+
+    def test_legacy_metadata_without_permission_arrays_uses_spot_flag(self):
+        self.assertTrue(is_spot_usdt_trading_symbol(
+            self.symbol(permissions=None)
+        ))
 
 
 class VolumeAndPriceFilterTests(unittest.TestCase):
