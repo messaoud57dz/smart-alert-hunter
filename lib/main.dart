@@ -1170,7 +1170,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     });
 
     try {
-      const batchSize = 3;
+      // Bounded parallelism: increase throughput without launching every
+      // market request at once and risking Binance rate limits.
+      const batchSize = 6;
       for (int i = 0; i < coins.length; i += batchSize) {
         if (_stopRequested) break;
         final end = (i + batchSize < coins.length) ? i + batchSize : coins.length;
@@ -1553,8 +1555,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final four = obZones4H[coin.symbol];
     final selectedDistance = _distanceForFilter(coin);
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      padding: const EdgeInsets.all(5),
+      margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -1586,7 +1588,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           const SizedBox(width: 6),
           _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: primaryText, fontSize: 13),
         ]),
-        const SizedBox(height: 5),
+        const SizedBox(height: 3),
         Row(children: [
           Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 18),
           const SizedBox(width: 4),
@@ -1600,8 +1602,16 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 10),
           ),
         ]),
-        _zoneCard('1D', daily, const Color(0xFFFF3030)),
-        _zoneCard('4H', four, const Color(0xFF168BE8)),
+        if (isValidZone(daily) && isValidZone(four))
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _zoneCard('1D', daily, const Color(0xFFFF3030))),
+            const SizedBox(width: 5),
+            Expanded(child: _zoneCard('4H', four, const Color(0xFF168BE8))),
+          ])
+        else ...[
+          _zoneCard('1D', daily, const Color(0xFFFF3030)),
+          _zoneCard('4H', four, const Color(0xFF168BE8)),
+        ],
         _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
@@ -2119,10 +2129,17 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               padding: const EdgeInsets.fromLTRB(12, 142, 12, 112),
               child: Center(child: Text(hasAnalysisRun ? _tr('لا توجد نتائج ضمن هذا الاختيار','Aucun résultat pour cette sélection','No results for this selection') : _tr('لا توجد نتائج بعد','Aucun résultat pour le moment','No results yet'), style: TextStyle(color: secondaryText))),
             )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(0, 142, 0, 112),
-              itemCount: filteredCoins.length,
-              itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
+          : Scrollbar(
+              thumbVisibility: true,
+              interactive: true,
+              thickness: 4,
+              radius: const Radius.circular(8),
+              child: ListView.builder(
+                primary: true,
+                padding: const EdgeInsets.fromLTRB(0, 142, 0, 112),
+                itemCount: filteredCoins.length,
+                itemBuilder: (context, index) => _coinCard(filteredCoins[index], index),
+              ),
             ),
     ),
     Positioned(
