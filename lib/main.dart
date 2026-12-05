@@ -1357,12 +1357,12 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     const resultAccent = Color(0xFFFFB547);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 7),
-      padding: const EdgeInsets.all(8),
+      margin: const EdgeInsets.only(top: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: darkMode ? const Color(0xFF211B0D) : const Color(0xFFFFF7E7),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: resultAccent.withOpacity(darkMode ? .58 : .72)),
+        color: darkMode ? const Color(0xFF211807) : const Color(0xFFFFF5DF),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: resultAccent.withOpacity(darkMode ? .68 : .78)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -1986,9 +1986,16 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
-          color: darkMode ? const Color(0xFF211807) : const Color(0xFFFFF5DF),
+          // Opaque floating filter bar, using the same gold palette as the results header.
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: darkMode
+                ? const [Color(0xFF30220A), Color(0xFF17130B), Color(0xFF2A1D08)]
+                : const [Color(0xFFFFF0CE), Color(0xFFFFFBF1), Color(0xFFFFE8B4)],
+          ),
           borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .82 : .78), width: 1.15),
+          border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .86 : .78), width: 1.15),
           boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(darkMode ? .13 : .10), blurRadius: 14, offset: const Offset(0, 3))],
         ),
         child: Row(children: [
