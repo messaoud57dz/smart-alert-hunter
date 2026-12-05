@@ -6,7 +6,7 @@ import urllib.error
 BASE_URL = "https://api.binance.com"
 MAX_PRICE = 2.0
 MIN_VOLUME = 500_000
-MAX_COINS = None
+MAX_COINS = None  # No cap: retain every pair that passes the approved filters.
 
 # Stablecoin base assets excluded from scanner and background alerts.
 STABLECOIN_BASE_ASSETS = {
