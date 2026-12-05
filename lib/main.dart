@@ -679,10 +679,62 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     setState(() { loading = true; status = _tr('جارٍ الاتصال بـ Binance...','Connexion à Binance...','Connecting to Binance...'); });
 
     try {
+      // Load Binance's live exchange catalogue first. Never infer tradability
+      // from ticker presence alone: delisted and non-Spot symbols can linger
+      // in cached/user-selected data.
+      final exchangeResponse = await http.get(
+        Uri.parse('https://api.binance.com/api/v3/exchangeInfo'),
+      ).timeout(const Duration(seconds: 20));
+
+      if (exchangeResponse.statusCode != 200) {
+        throw Exception(
+          _tr('تعذر تحميل قائمة أزواج Binance Spot: ${exchangeResponse.statusCode}','Impossible de charger les paires Binance Spot : ${exchangeResponse.statusCode}','Could not load Binance Spot pairs: ${exchangeResponse.statusCode}'),
+        );
+      }
+
+      if (_stopRequested) return false;
+      final exchangeData =
+          jsonDecode(exchangeResponse.body) as Map<String, dynamic>;
+      final exchangeSymbols =
+          exchangeData['symbols'] as List<dynamic>? ?? <dynamic>[];
+      final allowedSpotUsdtSymbols = <String>{};
+
+      for (final item in exchangeSymbols) {
+        final market = item as Map<String, dynamic>;
+        final permissions = market['permissions'];
+        final permissionSets = market['permissionSets'];
+        var hasSpotPermission = true;
+
+        if (permissionSets is List && permissionSets.isNotEmpty) {
+          hasSpotPermission = permissionSets.any(
+            (group) => group is List &&
+                group.any((permission) => permission.toString().toUpperCase() == 'SPOT'),
+          );
+        } else if (permissions is List && permissions.isNotEmpty) {
+          hasSpotPermission = permissions.any(
+            (permission) => permission.toString().toUpperCase() == 'SPOT',
+          );
+        }
+
+        if (market['status'] == 'TRADING' &&
+            market['quoteAsset'] == 'USDT' &&
+            market['isSpotTradingAllowed'] == true &&
+            hasSpotPermission) {
+          final marketSymbol = market['symbol']?.toString() ?? '';
+          if (marketSymbol.isNotEmpty) {
+            allowedSpotUsdtSymbols.add(marketSymbol);
+          }
+        }
+      }
+
+      if (allowedSpotUsdtSymbols.isEmpty) {
+        throw Exception(
+          _tr('لم تُرجع Binance أي أزواج USDT صالحة للتداول الفوري','Binance n’a retourné aucune paire USDT Spot valide','Binance returned no valid USDT Spot pairs'),
+        );
+      }
+
       final response = await http.get(
-        Uri.parse(
-          'https://api.binance.com/api/v3/ticker/24hr',
-        ),
+        Uri.parse('https://api.binance.com/api/v3/ticker/24hr'),
       ).timeout(const Duration(seconds: 20));
 
       if (response.statusCode != 200) {
@@ -702,7 +754,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
         final symbol = row['symbol']?.toString() ?? '';
 
-        if (!symbol.endsWith('USDT') || isStablecoinSymbol(symbol)) continue;
+        if (!allowedSpotUsdtSymbols.contains(symbol) ||
+            isStablecoinSymbol(symbol)) continue;
 
         final price = double.tryParse(
               row['lastPrice']?.toString() ?? '',
