@@ -6,6 +6,7 @@ implementations in sync when that algorithm is intentionally changed.
 """
 
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import sys
@@ -467,12 +468,13 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
         f"{len(device_tokens)} active FCM device tokens; "
         f"timeframe target={filters.get('proximityTarget', '1d')}")
     sent = 0
-    for symbol in sorted(set(symbols)):
+    def process_symbol(symbol):
+        symbol_sent = 0
         if is_stablecoin_symbol(symbol):
             log(f"{symbol}: skipped stablecoin pair")
-            continue
+            return 0
         if not should_scan_symbol(symbol, market, filters):
-            continue
+            return 0
         try:
             log(f"{symbol}: starting market/OB/touch evaluation")
             # Retry previously saved events even if the OB has since become
@@ -484,14 +486,14 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 state_data = state_doc.to_dict() or {}
                 pending = state_data.get("pendingAlert")
                 if pending:
-                    sent += deliver_pending_alert(
+                    symbol_sent += deliver_pending_alert(
                         state_doc.reference, pending, symbol, device_tokens
                     )
 
             results = scan_symbol(symbol, market, filters)
             if not results:
                 log(f"{symbol}: no valid active OB/FVG zone in the selected strategy timeframes")
-                continue
+                return symbol_sent
 
             for result in results:
                 strategy = result.get("strategy", "ob")
@@ -536,13 +538,20 @@ def send_user_alerts(db, user_ref, symbols, market, filters):
                 }, merge=True)
 
                 if pending:
-                    sent += deliver_pending_alert(
+                    symbol_sent += deliver_pending_alert(
                         state_ref, pending, symbol, device_tokens
                     )
         except Exception as error:
             log(f"Skipped {symbol}: {error}")
-        time.sleep(0.15)
-    return sent
+        return symbol_sent
+
+    # Process a small bounded number of symbols concurrently. This reduces
+    # total monitor latency while keeping Binance/Firestore request pressure
+    # controlled; each symbol still uses the exact same candle and ICT logic.
+    unique_symbols = sorted(set(symbols))
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        for count in executor.map(process_symbol, unique_symbols):
+            sent += count
 
 
 def main():
