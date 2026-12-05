@@ -72,8 +72,9 @@ Map<String, Object>? findBullishObData(
     for (int j = bullishObs.length - 1; j >= 0; j--) {
       final element = bullishObs[j];
       if (!element.breaker) {
-        final bodyLow = math.min(candle['close']!, candle['open']!);
-        if (bodyLow < element.bottom) {
+        // Invalidate only on a candle CLOSE below the OB lower boundary.
+        // A wick or an opening gap below the zone is not sufficient.
+        if (candle['close']! < element.bottom) {
           element.breaker = true;
         }
       } else if (candle['close']! > element.top) {
