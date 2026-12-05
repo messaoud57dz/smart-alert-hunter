@@ -2160,17 +2160,18 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               data: ScrollbarThemeData(
                 thumbColor: WidgetStatePropertyAll(const Color(0xFFFFB547)),
                 trackVisibility: const WidgetStatePropertyAll(true),
-                trackColor: WidgetStatePropertyAll(const Color(0xFFFFB547).withOpacity(.16)),
+                trackColor: WidgetStatePropertyAll(const Color(0xFFFFB547).withOpacity(.22)),
               ),
               child: Scrollbar(
                 controller: _resultsScrollController,
                 thumbVisibility: true,
+                trackVisibility: true,
                 interactive: true,
                 scrollbarOrientation: ScrollbarOrientation.right,
-                mainAxisMargin: 92,
-                crossAxisMargin: 3,
-                minThumbLength: 52,
-                thickness: 6,
+                mainAxisMargin: 76,
+                crossAxisMargin: 2,
+                minThumbLength: 60,
+                thickness: 7,
                 radius: const Radius.circular(10),
                 child: ListView.builder(
                   controller: _resultsScrollController,
