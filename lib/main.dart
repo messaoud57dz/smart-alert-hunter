@@ -1300,7 +1300,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: primaryText, size: 20),
+            Icon(icon, color: darkMode ? neon : const Color(0xFF23843A), size: 20),
             const SizedBox(height: 3),
             Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
             const SizedBox(height: 2),
@@ -1547,7 +1547,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         ]),
         const SizedBox(height: 5),
         Row(children: [
-          Icon(Icons.bar_chart, color: primaryText, size: 18),
+          Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 18),
           const SizedBox(width: 4),
           Expanded(child: Text('${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${_compactTradingVolume(coin.volume)}',
             style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 11))),
