@@ -27,6 +27,44 @@ void main() {
     expect(result['breaker'], expected['breaker']);
   });
 
+  test('OB is not invalidated by an open or wick below its lower boundary', () {
+    final fixture = jsonDecode(
+      File('test/fixtures/ict_ob_parity.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final candles = (fixture['candles'] as List<dynamic>).map((item) {
+      final row = item as Map<String, dynamic>;
+      return row.map((key, value) => MapEntry(key, (value as num).toDouble()));
+    }).toList();
+    candles.add(<String, double>{
+      'open': 0.85, 'high': 1.10, 'low': 0.80, 'close': 0.95,
+    });
+
+    final result = findBullishObData(
+      candles, 3.0, swingLookback: fixture['swingLookback'] as int,
+    );
+    expect(result, isNotNull);
+    expect(result!['breaker'], isFalse);
+  });
+
+  test('OB is invalidated when a candle closes below its lower boundary', () {
+    final fixture = jsonDecode(
+      File('test/fixtures/ict_ob_parity.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final candles = (fixture['candles'] as List<dynamic>).map((item) {
+      final row = item as Map<String, dynamic>;
+      return row.map((key, value) => MapEntry(key, (value as num).toDouble()));
+    }).toList();
+    candles.add(<String, double>{
+      'open': 0.95, 'high': 1.10, 'low': 0.80, 'close': 0.85,
+    });
+
+    final result = findBullishObData(
+      candles, 3.0, swingLookback: fixture['swingLookback'] as int,
+    );
+    expect(result, isNotNull);
+    expect(result!['breaker'], isTrue);
+  });
+
   test('price at or below OB top does not produce an active zone', () {
     final fixture = jsonDecode(
       File('test/fixtures/ict_ob_parity.json').readAsStringSync(),
