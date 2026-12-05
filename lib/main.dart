@@ -288,8 +288,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         strategyEnabled[key] = prefs.getBool('smart_alert_strategy_$key') ?? strategyEnabled[key]!;
       }
       strategyMode = prefs.getString('smart_alert_strategy_mode') ?? strategyMode;
-      rsiPeriod = (prefs.getInt('smart_alert_rsi_period') ?? 14).clamp(2, 50);
-      volumeMultiplier = (prefs.getDouble('smart_alert_volume_multiplier') ?? 1.5).clamp(1.0, 10.0);
+      rsiPeriod = (prefs.getInt('smart_alert_rsi_period') ?? 14).clamp(2, 50).toInt();
+      volumeMultiplier = (prefs.getDouble('smart_alert_volume_multiplier') ?? 1.5).clamp(1.0, 10.0).toDouble();
       final savedTimeframes = prefs.getString('smart_alert_strategy_timeframes');
       if (savedTimeframes != null) {
         try {
@@ -454,9 +454,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           return MapEntry(symbol, ObZone((z['low'] as num).toDouble(), (z['high'] as num).toDouble(), (z['distance'] as num).toDouble(), breaker: z['breaker'] as bool? ?? false));
         });
       }
-      if (!mounted) return;
-      setState(() {
-        coins = restoredCoins;      Map<String, StrategyEvaluation> readStrategyEvaluations() {
+      Map<String, StrategyEvaluation> readStrategyEvaluations() {
         final source = data['strategyEvaluations'] as Map<String, dynamic>? ?? <String, dynamic>{};
         return source.map((symbol, value) {
           final row = value as Map<String, dynamic>;
@@ -483,7 +481,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ..addAll(readZones('ob1d'));
         obZones4H
           ..clear()
-          ..addAll(readZones('ob4h'));        strategyEvaluations
+          ..addAll(readZones('ob4h'));
+        strategyEvaluations
           ..clear()
           ..addAll(readStrategyEvaluations());
         analyzedSymbols
@@ -1526,7 +1525,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ),
         ]),
         _zoneCard('1D', daily, const Color(0xFFFF3030)),
-        _zoneCard('4H', four, const Color(0xFF168BE8)),        _strategySummary(coin),
+        _zoneCard('4H', four, const Color(0xFF168BE8)),
+        _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
             padding: const EdgeInsets.only(top: 5),
