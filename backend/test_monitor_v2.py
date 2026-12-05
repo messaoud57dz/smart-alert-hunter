@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from monitor_v2 import (configured_timeframes, evaluate_zone_touch, find_bullish_ob, is_invalid_registration_token_error, device_ids_from_tokens, should_scan_symbol)
+from monitor_v2 import (configured_timeframes, configured_strategies, evaluate_zone_touch, find_bullish_ob, find_bullish_fvg, is_invalid_registration_token_error, device_ids_from_tokens, should_scan_symbol)
 
 
 FIXTURE_PATH = (
@@ -21,6 +21,44 @@ class TimeframeSelectionTests(unittest.TestCase):
     def test_single_timeframe_selection_is_preserved(self):
         self.assertEqual(configured_timeframes({"analysisMode": "4h"}), ("4h",))
         self.assertEqual(configured_timeframes({"analysisMode": "1d"}), ("1d",))
+
+
+class IndependentStrategyTests(unittest.TestCase):
+    def test_fvg_can_run_without_ict_ob(self):
+        filters = {
+            "strategyEnabled": {
+                "ob1d": False, "ob4h": False, "fvg": True,
+                "ema": False, "rsi": False, "volume": False,
+                "liquiditySweep": False, "mss": False,
+            },
+            "strategyTimeframes": {"fvg": ["15m", "4h"]},
+        }
+        self.assertEqual(
+            configured_strategies(filters),
+            [("fvg", "15m"), ("fvg", "4h")],
+        )
+        self.assertEqual(configured_timeframes(filters), ())
+
+    def test_fvg_finds_unfilled_bullish_imbalance(self):
+        candles = [
+            {"open": 9.0, "high": 10.0, "low": 8.0, "close": 9.5, "volume": 10},
+            {"open": 9.5, "high": 11.0, "low": 9.0, "close": 10.5, "volume": 10},
+            {"open": 12.5, "high": 13.5, "low": 12.0, "close": 13.0, "volume": 10},
+        ]
+        result = find_bullish_fvg(candles, 13.0)
+        self.assertIsNotNone(result)
+        self.assertAlmostEqual(result["low"], 10.0)
+        self.assertAlmostEqual(result["high"], 12.0)
+        self.assertFalse(result["breaker"])
+
+    def test_fvg_ignores_fully_filled_imbalance(self):
+        candles = [
+            {"open": 9.0, "high": 10.0, "low": 8.0, "close": 9.5, "volume": 10},
+            {"open": 9.5, "high": 11.0, "low": 9.0, "close": 10.5, "volume": 10},
+            {"open": 12.5, "high": 13.5, "low": 12.0, "close": 13.0, "volume": 10},
+            {"open": 12.0, "high": 13.0, "low": 9.8, "close": 12.2, "volume": 10},
+        ]
+        self.assertIsNone(find_bullish_fvg(candles, 13.0))
 
 
 class VolumeAndPriceFilterTests(unittest.TestCase):
