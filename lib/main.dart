@@ -205,10 +205,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   }
 
   Color get pageBackground => darkMode ? const Color(0xFF001006) : const Color(0xFFE6EEE7);
-  Color get primaryText => appLanguage == 'ar'
-      ? (darkMode ? Colors.white : const Color(0xFF12351D))
-      : (darkMode ? const Color(0xFF8BE0A8) : const Color(0xFF168344));
-  Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF496451);
+  // Consistent contrast in every language: white in dark mode, black in light mode.
+  Color get primaryText => darkMode ? Colors.white : const Color(0xFF111111);
+  Color get secondaryText => darkMode ? Colors.white70 : const Color(0xFF424242);
 
   @override
   void initState() {
@@ -576,6 +575,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   int selectedTab = 0;
   final List<int> _tabHistory = <int>[];
   bool _stopRequested = false;
+  final Set<String> expandedStrategySymbols = <String>{};
 
   void _navigateToTab(int tab) {
     if (tab == selectedTab) return;
@@ -1328,9 +1328,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('ICT Bullish OB $timeframe',
           style: TextStyle(color: tint, fontWeight: FontWeight.bold, fontSize: 11)),
-        Wrap(spacing: 4, runSpacing: 3, children: [
-          _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint),
-          _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint),
+        Row(children: [
+          Expanded(child: _zonePriceField(_tr('السعر العلوي','Prix supérieur','Upper price'), z.high, tint)),
+          const SizedBox(width: 5),
+          Expanded(child: _zonePriceField(_tr('السعر السفلي','Prix inférieur','Lower price'), z.low, tint)),
         ]),
         Align(alignment: Alignment.centerLeft,
           child: Text('${_tr('المسافة','Distance','Distance')}: ‎${z.distance.toStringAsFixed(2)}%',
@@ -1350,83 +1351,86 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       'liquiditySweep': 'Liquidity Sweep', 'mss': 'MSS',
     };
     final activeKeys = active.keys.where((key) => active[key] == true).toList();
-    final allConfirmed = StrategyEngine.passesAllEnabled(evaluation.signals, active);
+    final confirmedCount = activeKeys.where((key) => evaluation.signals[key] == true).length;
+    final allConfirmed = activeKeys.isNotEmpty && confirmedCount == activeKeys.length;
+    final expanded = expandedStrategySymbols.contains(coin.symbol);
+    const resultAccent = Color(0xFFFFB547);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 7),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: darkMode ? const Color(0xFF062616) : const Color(0xFFE3EEE5),
+        color: darkMode ? const Color(0xFF211B0D) : const Color(0xFFFFF7E7),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: conditionAccent.withOpacity(.45)),
+        border: Border.all(color: resultAccent.withOpacity(darkMode ? .58 : .72)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(
-            _tr('قوة الإشارات','Force des signaux','Signal strength'),
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11),
-          )),
-          Text(evaluation.score.toStringAsFixed(0) + '/100',
-            style: TextStyle(color: conditionAccent, fontWeight: FontWeight.bold, fontSize: 13)),
-          if (strategyMode == 'hybrid') ...[
-            const SizedBox(width: 6),
+          Expanded(child: Text(_tr('قوة الإشارات','Force des signaux','Signal strength'),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11))),
+          Text('${activeKeys.isEmpty ? 0 : evaluation.score.toStringAsFixed(0)}/100  ·  $confirmedCount/${activeKeys.length}',
+            style: const TextStyle(color: resultAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+          const SizedBox(width: 3),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            padding: EdgeInsets.zero,
+            tooltip: expanded ? _tr('إخفاء التفاصيل','Masquer les détails','Hide details')
+                : _tr('إظهار التفاصيل','Afficher les détails','Show details'),
+            onPressed: () => setState(() {
+              if (expanded) { expandedStrategySymbols.remove(coin.symbol); }
+              else { expandedStrategySymbols.add(coin.symbol); }
+            }),
+            icon: Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: resultAccent, size: 23),
+          ),
+          if (strategyMode == 'hybrid')
             Icon(allConfirmed ? Icons.verified_rounded : Icons.info_outline,
-              color: allConfirmed ? conditionAccent : secondaryText, size: 16),
+              color: allConfirmed ? resultAccent : secondaryText, size: 16),
+        ]),
+        if (expanded) ...[
+          if (activeKeys.isEmpty)
+            Padding(padding: const EdgeInsets.only(top: 4),
+              child: Text(_tr('لا توجد مؤشرات مفعلة حالياً','Aucun indicateur activé','No indicators are currently enabled'),
+                style: TextStyle(color: secondaryText, fontSize: 10)))
+          else ...[
+            const SizedBox(height: 5),
+            Wrap(spacing: 5, runSpacing: 5, children: [
+              for (final key in activeKeys)
+                Chip(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: darkMode ? const Color(0xFF302716) : const Color(0xFFFFF0CF),
+                  side: BorderSide(color: resultAccent.withOpacity(.45)),
+                  label: Text(labels[key] ?? key, style: TextStyle(fontSize: 9, color: primaryText)),
+                  avatar: Icon(evaluation.signals[key] == true ? Icons.check_circle : Icons.radio_button_unchecked,
+                    size: 13, color: evaluation.signals[key] == true ? resultAccent : secondaryText),
+                ),
+            ]),
+            if (evaluation.hasFvg)
+              Padding(padding: const EdgeInsets.only(top: 5), child: Text(
+                'FVG: ' + (evaluation.fvgLow ?? 0).toString() + ' – ' +
+                (evaluation.fvgHigh ?? 0).toString() + '  •  ' +
+                (evaluation.fvgDistance ?? 0).toStringAsFixed(2) + '%',
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(color: resultAccent, fontSize: 10, fontWeight: FontWeight.bold))),
+            if (evaluation.rsi14 != null)
+              Padding(padding: const EdgeInsets.only(top: 3), child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
+                style: TextStyle(color: secondaryText, fontSize: 10))),
+            if (evaluation.ema20 != null && evaluation.ema50 != null && evaluation.ema200 != null)
+              Padding(padding: const EdgeInsets.only(top: 3), child: Text('EMA 20 / 50 / 200: ' +
+                evaluation.ema20!.toStringAsFixed(6) + ' / ' + evaluation.ema50!.toStringAsFixed(6) + ' / ' +
+                evaluation.ema200!.toStringAsFixed(6), style: TextStyle(color: secondaryText, fontSize: 9))),
+            if (evaluation.volumeRatio > 0)
+              Padding(padding: const EdgeInsets.only(top: 3), child: Text('Volume ratio: ' +
+                evaluation.volumeRatio.toStringAsFixed(2) + 'x', style: TextStyle(color: secondaryText, fontSize: 10))),
+            if (strategyMode == 'hybrid')
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text(
+                allConfirmed ? _tr('تأكيد جميع الشروط المفعلة','Toutes les conditions actives sont confirmées','All enabled conditions confirmed')
+                    : _tr('بعض الشروط المفعلة لم تؤكد بعد','Certaines conditions actives ne sont pas confirmées','Some enabled conditions are not confirmed'),
+                style: TextStyle(color: allConfirmed ? resultAccent : secondaryText, fontSize: 10))),
           ],
-        ]),
-        const SizedBox(height: 5),
-        Wrap(spacing: 5, runSpacing: 5, children: [
-          for (final key in activeKeys)
-            Chip(
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              label: Text(labels[key] ?? key, style: const TextStyle(fontSize: 9)),
-              avatar: Icon(evaluation.signals[key] == true ? Icons.check_circle : Icons.radio_button_unchecked,
-                size: 13, color: evaluation.signals[key] == true ? conditionAccent : secondaryText),
-            ),
-        ]),
-        if (evaluation.hasFvg)
-          Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text(
-              'FVG: ' + (evaluation.fvgLow ?? 0).toString() + ' – ' +
-              (evaluation.fvgHigh ?? 0).toString() + '  •  ' +
-              (evaluation.fvgDistance ?? 0).toStringAsFixed(2) + '%',
-              textDirection: TextDirection.ltr,
-              style: TextStyle(color: conditionAccent, fontSize: 10, fontWeight: FontWeight.bold),
-            ),
-          ),
-        if (evaluation.rsi14 != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Text('RSI: ' + evaluation.rsi14!.toStringAsFixed(1),
-              style: TextStyle(color: secondaryText, fontSize: 10)),
-          ),
-        if (evaluation.ema20 != null && evaluation.ema50 != null && evaluation.ema200 != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Text('EMA 20 / 50 / 200: ' +
-              evaluation.ema20!.toStringAsFixed(6) + ' / ' +
-              evaluation.ema50!.toStringAsFixed(6) + ' / ' +
-              evaluation.ema200!.toStringAsFixed(6),
-              style: TextStyle(color: secondaryText, fontSize: 9)),
-          ),
-        if (evaluation.volumeRatio > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Text('Volume ratio: ' + evaluation.volumeRatio.toStringAsFixed(2) + 'x',
-              style: TextStyle(color: secondaryText, fontSize: 10)),
-          ),
-        if (strategyMode == 'hybrid')
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              allConfirmed
-                ? _tr('تأكيد جميع الشروط المفعلة','Toutes les conditions actives sont confirmées','All enabled conditions confirmed')
-                : _tr('بعض الشروط المفعلة لم تؤكد بعد','Certaines conditions actives ne sont pas confirmées','Some enabled conditions are not confirmed'),
-              style: TextStyle(color: allConfirmed ? conditionAccent : secondaryText, fontSize: 10),
-            ),
-          ),
+        ],
       ]),
     );
   }
@@ -1442,36 +1446,36 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: darkMode ? const [Color(0xFF063719), Color(0xFF001307), Color(0xFF03240F)] : const [Color(0xFFE7EFE8), Color(0xFFDCE8DE), Color(0xFFD3E1D6)],
+          colors: darkMode ? const [Color(0xFF241D0D), Color(0xFF100E09), Color(0xFF211909)] : const [Color(0xFFFFF8EA), Color(0xFFFFF1D6), Color(0xFFFFF7E8)],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: darkMode ? neon.withOpacity(.42) : const Color(0xFF75A982), width: 1),
+        border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .58 : .72), width: 1),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 12, offset: const Offset(0, 4))],
       ),
       child: Column(children: [
         Row(children: [
           CircleAvatar(
             radius: 17,
-            backgroundColor: darkMode ? const Color(0xFF063D19) : const Color(0xFFD0E3D3),
-            child: Text('${index + 1}', style: TextStyle(color: darkMode ? neon : const Color(0xFF176B2D), fontWeight: FontWeight.bold)),
+            backgroundColor: darkMode ? const Color(0xFF3A2B0D) : const Color(0xFFFFE6B0),
+            child: Text('${index + 1}', style: const TextStyle(color: Color(0xFFFFB547), fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 7),
           Expanded(child: _copyField(_tr('العملة','Paire','Pair'), coin.symbol, color: darkMode ? Colors.white : const Color(0xFF183B25), fontSize: 14)),
           const SizedBox(width: 6),
-          _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: darkMode ? neon : const Color(0xFF23843A), fontSize: 13),
+          _copyField(_tr('السعر الحالي','Prix actuel','Current price'), coin.price.toString(), color: const Color(0xFFFFB547), fontSize: 13),
         ]),
         const SizedBox(height: 5),
         Row(children: [
-          Icon(Icons.bar_chart, color: darkMode ? neon : const Color(0xFF23843A), size: 18),
+          Icon(Icons.bar_chart, color: const Color(0xFFFFB547), size: 18),
           const SizedBox(width: 4),
           Expanded(child: Text('${_tr('حجم 24 ساعة','Volume 24 h','24h volume')}: ${_compactTradingVolume(coin.volume)}',
-            style: TextStyle(color: darkMode ? Colors.white : const Color(0xFF294936), fontWeight: FontWeight.w600, fontSize: 11))),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 11))),
           Text(
             selectedDistance == null
                 ? _tr('لا توجد منطقة','Aucune zone','No zone')
                 : '${resultFilter == '1d' ? _tr('مسافة 1D','Distance 1D','1D distance') : resultFilter == '4h' ? _tr('مسافة 4H','Distance 4H','4H distance') : resultFilter == 'both' ? _tr('متوسط مسافة الفريمين','Distance moyenne des deux unités','Average distance across timeframes') : _tr('أقرب منطقة','Zone la plus proche','Nearest zone')}: ‎${selectedDistance.toStringAsFixed(2)}%',
             textDirection: TextDirection.rtl,
-            style: TextStyle(color: darkMode ? neon : const Color(0xFF23843A), fontWeight: FontWeight.bold, fontSize: 10),
+            style: const TextStyle(color: Color(0xFFFFB547), fontWeight: FontWeight.bold, fontSize: 10),
           ),
         ]),
         _zoneCard('1D', daily, const Color(0xFFFF3030)),
@@ -1797,11 +1801,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         gradient: LinearGradient(
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
-          colors: darkMode
-              ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)]
-              : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!],
+          colors: selectedTab == 2
+              ? (darkMode ? const [Color(0xFF30220A), Color(0xFF17130B), Color(0xFF2A1D08)] : const [Color(0xFFFFF0CE), Color(0xFFFFFBF1), Color(0xFFFFE8B4)])
+              : (darkMode ? [Color.lerp(const Color(0xFF00170C), accent, .32)!, Color.lerp(const Color(0xFF062718), accent, .18)!, const Color(0xFF00170C)] : [Color.lerp(const Color(0xFFF0F8F1), accent, .18)!, const Color(0xFFFAFDFA), Color.lerp(const Color(0xFFE0EFE3), accent, .12)!]),
         ),
-        border: Border.all(color: accent.withOpacity(darkMode ? .72 : .58), width: 1.15),
+        border: Border.all(color: accent.withOpacity(darkMode ? .86 : .72), width: 1.15),
         boxShadow: [BoxShadow(color: accent.withOpacity(darkMode ? .10 : .06), blurRadius: 12, offset: const Offset(0, 3))],
       ),
       child: Row(children: [
@@ -1982,17 +1986,17 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
         decoration: BoxDecoration(
-          gradient: LinearGradient(colors: darkMode ? const [Color(0xFF032A12), Color(0xFF001307)] : const [Color(0xFFF0F7F1), Color(0xFFDCEBDF)]),
+          color: darkMode ? const Color(0xFF211807) : const Color(0xFFFFF5DF),
           borderRadius: BorderRadius.circular(34),
-          border: Border.all(color: darkMode ? neon.withOpacity(.45) : const Color(0xFF9AC5A3), width: 1),
-          boxShadow: [BoxShadow(color: (darkMode ? neon : const Color(0xFF397A4B)).withOpacity(darkMode ? .10 : .08), blurRadius: 12, offset: const Offset(0, 3))],
+          border: Border.all(color: const Color(0xFFFFB547).withOpacity(darkMode ? .82 : .78), width: 1.15),
+          boxShadow: [BoxShadow(color: const Color(0xFFFFB547).withOpacity(darkMode ? .13 : .10), blurRadius: 14, offset: const Offset(0, 3))],
         ),
         child: Row(children: [
           IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
             onPressed: _goBackToPreviousTab,
-            icon: Icon(Icons.arrow_forward, color: darkMode ? neon : const Color(0xFF238A50), size: 23),
+            icon: const Icon(Icons.arrow_forward, color: Color(0xFFFFB547), size: 23),
             tooltip: _tr('العودة إلى الرئيسية','Retour à l’accueil','Back to home'),
           ),
           const SizedBox(width: 2),
@@ -2009,11 +2013,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                         child: Text(f.$2),
                       ),
                       selected: resultFilter == f.$1,
-                      selectedColor: darkMode ? neon : conditionAccent,
-                      backgroundColor: darkMode ? const Color(0xFF062713) : const Color(0xFFE4F0E6),
-                      side: BorderSide(color: resultFilter == f.$1 ? (darkMode ? neon : conditionAccent) : (darkMode ? Colors.white24 : const Color(0xFFA7CDB0))),
+                      selectedColor: const Color(0xFFFFB547),
+                      backgroundColor: darkMode ? const Color(0xFF33250D) : const Color(0xFFFFEBC2),
+                      side: BorderSide(color: resultFilter == f.$1 ? const Color(0xFFFFB547) : const Color(0xFFFFB547).withOpacity(.42)),
                       labelStyle: TextStyle(
-                        color: resultFilter == f.$1 ? (darkMode ? Colors.black : Colors.white) : (darkMode ? Colors.white : const Color(0xFF234B31)),
+                        color: resultFilter == f.$1 ? const Color(0xFF17120A) : (darkMode ? Colors.white : const Color(0xFF17120A)),
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
