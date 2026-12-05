@@ -435,25 +435,37 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         try {
           restoredHistory.add(Map<String, dynamic>.from(jsonDecode(entry) as Map));
         } catch (_) {
-          // تجاهل سجل تالف دون التأثير على بقية السجلات.
+          // Ignore one damaged history entry without losing the remaining history.
         }
       }
       if (mounted) setState(() => scanHistory = restoredHistory);
+
       final raw = prefs.getString('smart_alert_hunter_latest_scan');
       if (raw == null) return;
       final data = jsonDecode(raw) as Map<String, dynamic>;
       final restoredCoins = (data['coins'] as List<dynamic>).map((item) {
         final row = item as Map<String, dynamic>;
-        return Coin(row['symbol'] as String, (row['price'] as num).toDouble(), (row['volume'] as num).toDouble());
+        return Coin(
+          row['symbol'] as String,
+          (row['price'] as num).toDouble(),
+          (row['volume'] as num).toDouble(),
+        );
       }).where((coin) => !isStablecoinSymbol(coin.symbol)).toList();
+
       Map<String, ObZone?> readZones(String key) {
-        final source = (data[key] as Map<String, dynamic>? ?? {});
+        final source = data[key] as Map<String, dynamic>? ?? <String, dynamic>{};
         return source.map((symbol, value) {
           if (value == null) return MapEntry(symbol, null);
-          final z = value as Map<String, dynamic>;
-          return MapEntry(symbol, ObZone((z['low'] as num).toDouble(), (z['high'] as num).toDouble(), (z['distance'] as num).toDouble(), breaker: z['breaker'] as bool? ?? false));
+          final zone = value as Map<String, dynamic>;
+          return MapEntry(symbol, ObZone(
+            (zone['low'] as num).toDouble(),
+            (zone['high'] as num).toDouble(),
+            (zone['distance'] as num).toDouble(),
+            breaker: zone['breaker'] as bool? ?? false,
+          ));
         });
       }
+
       Map<String, StrategyEvaluation> readStrategyEvaluations() {
         final source = data['strategyEvaluations'] as Map<String, dynamic>? ?? <String, dynamic>{};
         return source.map((symbol, value) {
@@ -473,25 +485,54 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ));
         });
       }
+
+      final restoredDaily = readZones('ob1d');
+      final restoredFourHour = readZones('ob4h');
+      final restoredAnalyzed = (data['analyzed'] as List<dynamic>? ?? <dynamic>[])
+          .cast<String>().toSet();
+      final restoredHasAnalysis = data['hasAnalysisRun'] as bool? ?? false;
+      final restoredEvaluations = readStrategyEvaluations();
+
+      // Build 206 scans predate the strategy score map. Reconstruct their ICT
+      // signals so existing saved OB results remain visible after upgrading.
+      if (restoredEvaluations.isEmpty && restoredHasAnalysis) {
+        final active = _activeStrategyFlags();
+        for (final symbol in restoredAnalyzed) {
+          final signals = <String, bool>{
+            for (final key in strategyEnabled.keys) key: false,
+          };
+          signals['ob1d'] = isValidZone(restoredDaily[symbol]);
+          signals['ob4h'] = isValidZone(restoredFourHour[symbol]);
+          restoredEvaluations[symbol] = StrategyEvaluation(
+            signals: signals,
+            score: _scoreStrategySignals(signals, active),
+          );
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         coins = restoredCoins;
         obZones1D
           ..clear()
-          ..addAll(readZones('ob1d'));
+          ..addAll(restoredDaily);
         obZones4H
           ..clear()
-          ..addAll(readZones('ob4h'));
+          ..addAll(restoredFourHour);
         strategyEvaluations
           ..clear()
-          ..addAll(readStrategyEvaluations());
+          ..addAll(restoredEvaluations);
         analyzedSymbols
           ..clear()
-          ..addAll((data['analyzed'] as List<dynamic>? ?? []).cast<String>());
-        hasAnalysisRun = data['hasAnalysisRun'] as bool? ?? false;
+          ..addAll(restoredAnalyzed);
+        hasAnalysisRun = restoredHasAnalysis;
         final time = data['lastScanAt'] as String?;
         lastScanAt = time == null ? null : DateTime.tryParse(time);
-        status = _tr('تم استرجاع آخر نتائج الفحص المحفوظة','Derniers résultats d’analyse restaurés','Restored the latest saved scan results');
+        status = _tr(
+          'تم استرجاع آخر نتائج الفحص المحفوظة',
+          'Derniers résultats d’analyse restaurés',
+          'Restored the latest saved scan results',
+        );
         pairMode = data['pairMode'] as String? ?? pairMode;
         customSymbol = data['customSymbol'] as String? ?? customSymbol;
         maxPrice = (data['maxPrice'] as num?)?.toDouble();
@@ -504,7 +545,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       });
       await _syncCloudSettings();
     } catch (_) {
-      // تجاهل ملف حفظ قديم أو غير مكتمل، مع إبقاء التطبيق قابلاً للاستخدام.
+      // Ignore an old or incomplete saved file without blocking the app.
     }
   }
 
