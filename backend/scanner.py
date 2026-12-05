@@ -4,9 +4,9 @@ import urllib.request
 import urllib.error
 
 BASE_URL = "https://api.binance.com"
-MAX_PRICE = 1.0
-MIN_VOLUME = 1_000_000
-MAX_COINS = 30
+MAX_PRICE = 2.0
+MIN_VOLUME = 500_000
+MAX_COINS = None
 
 # Stablecoin base assets excluded from scanner and background alerts.
 STABLECOIN_BASE_ASSETS = {
@@ -115,7 +115,7 @@ def scan():
     candidates.sort(key=lambda x: x["volume"], reverse=True)
     results = []
 
-    for coin in candidates[:MAX_COINS]:
+    for coin in (candidates if MAX_COINS is None else candidates[:MAX_COINS]):
         symbol = coin["symbol"]
 
         try:
