@@ -10,6 +10,7 @@ on:
       - feature/reports-history-search-export
       - fix/scan-performance
       - ui/reports-blue-theme
+      - feature/build206-approved-final
 permissions:
   contents: read
 
