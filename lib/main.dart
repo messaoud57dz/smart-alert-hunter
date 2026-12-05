@@ -513,6 +513,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         'analysisMode': analysisMode,
         'proximityPercent': proximityPercent,
         'proximityTarget': proximityTarget,
+        'strategyEnabled': Map<String, bool>.from(strategyEnabled),
+        'strategyTimeframes': strategyTimeframes.map((key, value) => MapEntry(key, value.toList())),
+        'strategyMode': strategyMode,
+        'rsiPeriod': rsiPeriod,
+        'volumeMultiplier': volumeMultiplier,
       }));
 
       final history = prefs.getStringList('smart_alert_hunter_scan_history') ?? <String>[];
