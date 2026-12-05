@@ -1285,14 +1285,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         margin: const EdgeInsets.symmetric(horizontal: 3),
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
         decoration: BoxDecoration(
-          color: darkMode ? const Color(0xFF03250F) : const Color(0xFFDCE9DE),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: darkMode ? neon.withOpacity(.75) : const Color(0xFF76B783)),
+          gradient: LinearGradient(colors: [pageSurface, pageSurfaceAlt]),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: pageBorder.withOpacity(.78)),
+          boxShadow: [BoxShadow(color: _pageAccentForTab().withOpacity(darkMode ? .08 : .045), blurRadius: 8, offset: const Offset(0, 2))],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: darkMode ? neon : const Color(0xFF23843A), size: 20),
+            Icon(icon, color: _pageAccentForTab(), size: 20),
             const SizedBox(height: 3),
             Text(value, style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 18)),
             const SizedBox(height: 2),
@@ -2776,12 +2777,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     final inactiveColor = darkMode
         ? const Color(0xFFB8C9BE)
         : const Color(0xFF52675A);
-    final selectedTextColor = darkMode
-        ? Colors.white
-        : const Color(0xFF12351D);
-    final selectedIconColor = darkMode
-        ? const Color(0xFFE7FFEC)
-        : const Color(0xFF16713A);
+    final accent = _pageAccentForTab();
+    final selectedTextColor = darkMode ? Colors.white : const Color(0xFF202633);
+    final selectedIconColor = darkMode ? Colors.white : accent;
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
@@ -2800,8 +2798,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: darkMode
-                            ? const [Color(0xFF168B43), Color(0xFF07552B)]
-                            : const [Color(0xFFDDF1E1), Color(0xFFC4E5CC)],
+                            ? [Color.lerp(const Color(0xFF171B28), accent, .62)!, Color.lerp(const Color(0xFF111522), accent, .38)!]
+                            : [Color.lerp(const Color(0xFFFDFEFF), accent, .20)!, Color.lerp(const Color(0xFFEAF0F6), accent, .16)!],
                       )
                     : null,
                 color: selected
@@ -2812,18 +2810,14 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 borderRadius: BorderRadius.circular(28),
                 border: selected
                     ? Border.all(
-                        color: darkMode
-                            ? const Color(0xFF39C968)
-                            : const Color(0xFF9BCBA5),
+                        color: accent.withOpacity(darkMode ? .95 : .72),
                         width: 1.1,
                       )
                     : null,
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: darkMode
-                              ? const Color(0xFF22C55E).withOpacity(.18)
-                              : const Color(0xFF5A9B69).withOpacity(.10),
+                          color: accent.withOpacity(darkMode ? .20 : .11),
                           blurRadius: darkMode ? 14 : 9,
                           spreadRadius: 0,
                           offset: const Offset(0, 2),
