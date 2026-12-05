@@ -1406,10 +1406,10 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       ])),
       IconButton(
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
         padding: EdgeInsets.zero,
         onPressed: () => _copy(value),
-        icon: Icon(Icons.copy, color: color, size: 13),
+        icon: Icon(Icons.copy, color: color, size: 16),
       ),
     ]),
   );
@@ -1439,15 +1439,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             style: TextStyle(color: secondaryText, fontSize: 8.5, height: .95)),
           FittedBox(fit: BoxFit.scaleDown, child: Text(value.toString(),
             textDirection: TextDirection.ltr,
-            style: TextStyle(color: primaryText, fontSize: 10, height: .98, fontWeight: FontWeight.bold))),
+            style: TextStyle(color: primaryText, fontSize: 11.5, height: .98, fontWeight: FontWeight.bold))),
         ],
       )),
       IconButton(
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
         padding: EdgeInsets.zero,
         onPressed: () => _copy(value.toString()),
-        icon: Icon(Icons.copy, color: tint, size: 11),
+        icon: Icon(Icons.copy, color: tint, size: 14),
       ),
     ]),
   );
@@ -1506,9 +1506,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(_tr('قوة الإشارات','Force des signaux','Signal strength'),
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 12, height: .95))),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11, height: .95))),
           Text('${activeKeys.isEmpty ? 0 : evaluation.score.toStringAsFixed(0)}/100  ·  $confirmedCount/${activeKeys.length}',
-            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 12)),
+            style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11)),
           const SizedBox(width: 2),
           IconButton(
             visualDensity: VisualDensity.compact,
