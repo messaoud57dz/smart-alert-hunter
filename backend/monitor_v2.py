@@ -263,7 +263,8 @@ def scan_symbol(symbol, market, filters):
         if strategy == "ob":
             zone = find_bullish_ob(candles, price, allow_touched=True)
         elif strategy == "fvg":
-            zone = find_bullish_fvg(candles, price)
+            # Ignore the currently forming candle for FVG detection.
+            zone = find_bullish_fvg(candles[:-1], price)
         else:
             continue
         if zone and not zone.get("breaker", False):
