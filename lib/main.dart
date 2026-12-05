@@ -1357,8 +1357,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     const resultAccent = Color(0xFFFFB547);
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 5),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      margin: const EdgeInsets.only(top: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: darkMode ? const Color(0xFF211807) : const Color(0xFFFFF5DF),
         borderRadius: BorderRadius.circular(13),
@@ -1369,7 +1369,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           Expanded(child: Text(_tr('قوة الإشارات','Force des signaux','Signal strength'),
             style: TextStyle(color: primaryText, fontWeight: FontWeight.bold, fontSize: 11))),
           Text('${activeKeys.isEmpty ? 0 : evaluation.score.toStringAsFixed(0)}/100  ·  $confirmedCount/${activeKeys.length}',
-            style: const TextStyle(color: resultAccent, fontWeight: FontWeight.bold, fontSize: 12)),
+            style: const TextStyle(color: resultAccent, fontWeight: FontWeight.bold, fontSize: 11)),
           const SizedBox(width: 3),
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -1395,7 +1395,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 style: TextStyle(color: secondaryText, fontSize: 10)))
           else ...[
             const SizedBox(height: 5),
-            Wrap(spacing: 5, runSpacing: 5, children: [
+            Wrap(spacing: 3, runSpacing: 2, children: [
               for (final key in activeKeys)
                 Chip(
                   visualDensity: VisualDensity.compact,
@@ -1485,7 +1485,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         _strategySummary(coin),
         if (lastScanAt != null)
           Padding(
-            padding: const EdgeInsets.only(top: 5),
+            padding: const EdgeInsets.only(top: 3),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
