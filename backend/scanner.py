@@ -86,12 +86,25 @@ def scan():
     exchange = api_get("/api/v3/exchangeInfo")
     tickers = api_get("/api/v3/ticker/24hr")
 
+    def has_spot_permission(item):
+        permission_sets = item.get("permissionSets")
+        if isinstance(permission_sets, list) and permission_sets:
+            return any(
+                isinstance(group, list) and "SPOT" in group
+                for group in permission_sets
+            )
+        permissions = item.get("permissions")
+        if isinstance(permissions, list) and permissions:
+            return "SPOT" in permissions
+        return item.get("isSpotTradingAllowed") is True
+
     spot_symbols = {
         item["symbol"]
         for item in exchange["symbols"]
-        if item["status"] == "TRADING"
-        and item["quoteAsset"] == "USDT"
-        and item["isSpotTradingAllowed"]
+        if item.get("status") == "TRADING"
+        and item.get("quoteAsset") == "USDT"
+        and item.get("isSpotTradingAllowed") is True
+        and has_spot_permission(item)
     }
 
     candidates = []
