@@ -2164,7 +2164,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
               thickness: 4,
               radius: const Radius.circular(8),
               child: ListView.builder(
-                primary: true,
                 controller: _resultsScrollController,
                 padding: const EdgeInsets.fromLTRB(8, 142, 8, 112),
                 itemCount: filteredCoins.length,
