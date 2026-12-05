@@ -146,8 +146,8 @@ class StrategyEngine {
     final lookback = math.min(structureLookback, bars.length - 1);
     if (lookback >= 2) {
       final previous = bars.sublist(bars.length - lookback - 1, bars.length - 1);
-      final priorLow = previous.map((bar) => bar.low).reduce(math.min);
-      final priorHigh = previous.map((bar) => bar.high).reduce(math.max);
+      final priorLow = previous.map((bar) => bar.low).reduce((a, b) => a < b ? a : b);
+      final priorHigh = previous.map((bar) => bar.high).reduce((a, b) => a > b ? a : b);
       final latest = bars.last;
       if (enabled['liquiditySweep'] == true) {
         signals['liquiditySweep'] =
