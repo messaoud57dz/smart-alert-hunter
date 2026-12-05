@@ -1295,6 +1295,91 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 choice('تحليل أربع ساعات فقط (4H)', '4h', analysisMode, (v) { analysisMode=v; proximityTarget='4h'; }),
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text(_tr('يعتمد الفحص اليومي على Bullish OB الأحدث وفق خوارزمية ICT الحالية، ويستبعد المناطق المكسورة.','L’analyse journalière utilise le Bullish OB le plus récent selon l’algorithme ICT actuel et exclut les zones invalidées.','Daily analysis uses the latest Bullish OB under the current ICT algorithm and excludes invalidated zones.'), style: TextStyle(color: darkMode ? Colors.white70 : const Color(0xFF405C49), fontSize: 12))),
               ]), Icons.show_chart),
+              section('7. الاستراتيجيات والمؤشرات', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  OutlinedButton.icon(
+                    onPressed: () { setSheet(() { for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = true; } }); },
+                    icon: const Icon(Icons.done_all), label: Text(_tr('تفعيل الكل','Tout activer','Enable all')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () { setSheet(() { for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = false; } }); },
+                    icon: const Icon(Icons.remove_done), label: Text(_tr('إيقاف الكل','Tout désactiver','Disable all')),
+                  ),
+                ]),
+                SwitchListTile(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text('ICT Bullish OB 1D', style: TextStyle(color: primaryText)),
+                  value: strategyEnabled['ob1d'] ?? true,
+                  onChanged: (value) { setSheet(() => strategyEnabled['ob1d'] = value); },
+                ),
+                SwitchListTile(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text('ICT Bullish OB 4H', style: TextStyle(color: primaryText)),
+                  value: strategyEnabled['ob4h'] ?? true,
+                  onChanged: (value) { setSheet(() => strategyEnabled['ob4h'] = value); },
+                ),
+                const Divider(),
+                for (final item in <(String, String)>[
+                  ('fvg', 'Fair Value Gap (FVG)'),
+                  ('ema', 'EMA 20 / 50 / 200'),
+                  ('rsi', 'RSI 14'),
+                  ('volume', _tr('تحليل حجم التداول','Analyse du volume','Volume analysis')),
+                  ('liquiditySweep', 'Liquidity Sweep'),
+                  ('mss', 'Market Structure Shift (MSS)'),
+                ]) ...[
+                  SwitchListTile(
+                    dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                    title: Text(item.$2, style: TextStyle(color: primaryText)),
+                    value: strategyEnabled[item.$1] ?? false,
+                    onChanged: (value) { setSheet(() => strategyEnabled[item.$1] = value); },
+                  ),
+                  if (strategyTimeframes.containsKey(item.$1))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(spacing: 6, runSpacing: 4, children: [
+                        for (final frame in <String>['15m', '1h', '4h', '1d'])
+                          FilterChip(
+                            label: Text(frame.toUpperCase()),
+                            selected: strategyTimeframes[item.$1]!.contains(frame),
+                            onSelected: (selected) {
+                              setSheet(() {
+                                final frames = strategyTimeframes[item.$1]!;
+                                if (selected) { frames.add(frame); } else { frames.remove(frame); }
+                                if (frames.isEmpty) frames.add('1h');
+                              });
+                            },
+                          ),
+                      ]),
+                    ),
+                ],
+                const Divider(),
+                Text(_tr('طريقة تقييم النتائج','Méthode d’évaluation','Result evaluation mode'), style: TextStyle(color: primaryText, fontWeight: FontWeight.bold)),
+                RadioListTile<String>(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text(_tr('نظام النقاط','Système de points','Points system'), style: TextStyle(color: primaryText)),
+                  subtitle: Text(_tr('يعرض المرشحين ويرتبهم حسب قوة الإشارات','Affiche et classe selon la force des signaux','Show candidates ranked by signal strength'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                  value: 'points', groupValue: strategyMode,
+                  onChanged: (value) { if (value != null) setSheet(() => strategyMode = value); },
+                ),
+                RadioListTile<String>(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text(_tr('الشروط الإلزامية','Conditions obligatoires','Mandatory conditions'), style: TextStyle(color: primaryText)),
+                  subtitle: Text(_tr('لا تظهر العملة إلا إذا أكدت كل الاستراتيجيات المفعلة','N’affiche que si toutes les stratégies actives confirment','Show only when every enabled strategy confirms'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                  value: 'strict', groupValue: strategyMode,
+                  onChanged: (value) { if (value != null) setSheet(() => strategyMode = value); },
+                ),
+                RadioListTile<String>(
+                  dense: true, contentPadding: EdgeInsets.zero, activeColor: conditionAccent,
+                  title: Text(_tr('النظام المزدوج','Système double','Hybrid mode'), style: TextStyle(color: primaryText)),
+                  subtitle: Text(_tr('يعرض الجميع ويحدد بوضوح العملات المطابقة لكل الشروط','Affiche tout et distingue les confirmations complètes','Show all and mark candidates passing every enabled check'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                  value: 'hybrid', groupValue: strategyMode,
+                  onChanged: (value) { if (value != null) setSheet(() => strategyMode = value); },
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(_tr('عند إيقاف ICT OB وتشغيل FVG وحده، يبحث الفحص عن فجوات FVG دون اشتراط وجود منطقة OB.','Si ICT OB est désactivé et FVG activé seul, l’analyse recherche les FVG sans exiger une zone OB.','With ICT OB off and FVG on by itself, the scanner searches FVGs without requiring an OB zone.'), style: TextStyle(color: secondaryText, fontSize: 11)),
+                ),
+              ]), Icons.auto_graph),
               section('5. مسافة الاقتراب من المنطقة', Column(children: [
                 for (final p in <double?>[1,3,5,10,15,20,null])
                   choice(p == null ? 'بدون شرط اقتراب' : _tr('مسافة ${p.toStringAsFixed(0)}% أو أقل','Distance de ${p.toStringAsFixed(0)}% ou moins','${p.toStringAsFixed(0)}% distance or less'), p, proximityPercent, (v) => proximityPercent=v),
@@ -1308,13 +1393,13 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
             ])),
             Padding(padding: const EdgeInsets.all(12), child: Row(children: [
               Expanded(child: OutlinedButton.icon(
-                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
+                onPressed: () { setSheet(() { pairMode='usdt'; customSymbol=''; maxPrice=2; minVolume=500000; analysisMode='both'; proximityPercent=5; proximityTarget='1d'; for (final key in strategyEnabled.keys.toList()) { strategyEnabled[key] = key == 'ob1d' || key == 'ob4h'; } strategyMode='points'; strategyTimeframes['fvg'] = <String>{'1h'}; strategyTimeframes['ema'] = <String>{'4h'}; strategyTimeframes['rsi'] = <String>{'1h'}; strategyTimeframes['volume'] = <String>{'1h'}; strategyTimeframes['liquiditySweep'] = <String>{'1h'}; strategyTimeframes['mss'] = <String>{'1h'}; customPriceController.text=''; customVolumeController.text=''; symbolController.text=''; customDistanceController.text=''; }); setState((){}); },
                 icon: const Icon(Icons.refresh), label: Text(_tr('إعادة تعيين','Réinitialiser','Reset')),
                 style: OutlinedButton.styleFrom(foregroundColor: conditionAccent, side: const BorderSide(color: conditionAccent)),
               )),
               const SizedBox(width: 8),
               Expanded(child: ElevatedButton.icon(
-                onPressed: () { setState(() {}); Navigator.pop(sheetContext); },
+                onPressed: () async { setState(() {}); await _saveStrategyPreferences(); if (sheetContext.mounted) Navigator.pop(sheetContext); },
                 icon: const Icon(Icons.check), label: Text(_tr('اعتماد الشروط','Appliquer les conditions','Apply conditions')),
                 style: ElevatedButton.styleFrom(backgroundColor: conditionAccent, foregroundColor: Colors.black),
               )),
